@@ -121,6 +121,80 @@
   }
 }
 
+/* Toast stack, promoted to the top layer with the Popover API when available. */
+.toast-popover {
+  position: fixed;
+  inset: auto max(1rem, env(safe-area-inset-right))
+    calc(5.5rem + env(safe-area-inset-bottom)) auto;
+  margin: 0;
+  width: min(24rem, calc(100vw - 2rem));
+  max-width: calc(100vw - 2rem);
+  max-height: min(70vh, 32rem);
+  padding: 0;
+  border: none;
+  background: transparent;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  display: none;
+  flex-direction: column;
+  gap: 0.5rem;
+  pointer-events: none;
+}
+
+.toast-popover:popover-open {
+  display: flex;
+}
+
+@supports not selector(:popover-open) {
+  .toast-popover.is-open {
+    display: flex;
+    z-index: 100;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .toast-popover > * {
+    animation: toast-in 160ms ease-out;
+  }
+}
+
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(0.5rem);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* AI assistant panel */
+@media (prefers-reduced-motion: no-preference) {
+  .ai-assistant-panel {
+    animation: ai-panel-in 180ms ease-out;
+  }
+
+  .ai-assistant-trigger {
+    transition: transform 150ms ease, opacity 150ms ease;
+  }
+
+  .ai-assistant-trigger:hover {
+    transform: translateY(-1px);
+  }
+}
+
+@keyframes ai-panel-in {
+  from {
+    opacity: 0;
+    transform: translateY(0.75rem) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
 /* Custom modern scrollbar for Kanban board */
 .custom-scrollbar::-webkit-scrollbar {
   width: 6px;

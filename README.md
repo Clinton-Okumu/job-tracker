@@ -38,19 +38,21 @@ cd job-application-tracker
 2. Install dependencies:
 
 ```bash
-npm install
+pnpm install
 ```
 
 3. Create a `.env.local` file in the root directory:
 
 ```env
 MONGODB_URI=your_mongodb_connection_string
+BETTER_AUTH_SECRET=your_random_secret
+BETTER_AUTH_URL=http://localhost:3000
 ```
 
 4. Run the development server:
 
 ```bash
-npm run dev
+pnpm dev
 ```
 
 5. Open [http://localhost:3000](http://localhost:3000) in your browser.
@@ -223,10 +225,10 @@ The seed script populates the database with sample job applications.
 
 For the seeding file, **strongly recommend using batch insert** (`await JobApplication.insertMany(applications)`) instead of creating jobs one by one. This reduces the number of round trips to MongoDB and significantly improves performance.
 
-**Current Implementation:**
-The current seed script creates jobs individually in a loop. While this works, it's not optimal for large datasets.
+**Implementation:**
+The seed script uses `insertMany` (batch insert) and requires `SEED_USER_ID`.
 
-**Recommended Approach:**
+**How it works:**
 
 ```typescript
 // Collect all job applications to create
@@ -297,17 +299,22 @@ This ensures every user starts with a functional board structure.
 
 ## 📝 Available Scripts
 
-- `npm run dev` - Start development server
-- `npm run build` - Build for production
-- `npm run start` - Start production server
-- `npm run lint` - Run ESLint
-- `npm run seed:jobs` - Seed database with sample jobs
+- `pnpm dev` - Start development server
+- `pnpm build` - Build for production
+- `pnpm start` - Start production server
+- `pnpm lint` - Run ESLint
+- `SEED_USER_ID=your-user-id pnpm seed:jobs` - Seed database with sample jobs
 
 ## 🔐 Environment Variables
 
 Required environment variables:
 
 - `MONGODB_URI` - MongoDB connection string
+- `BETTER_AUTH_SECRET` - secret used by Better Auth to sign sessions
+- `BETTER_AUTH_URL` - base URL of the app (e.g. `http://localhost:3000`)
+- `DEEPSEEK_API_KEY` - API key for the in-app AI assistant (also accepts `AI_API_KEY` or `OPENCODE_API_KEY`)
+- `DEEPSEEK_MODEL` - optional model id for the AI assistant (default: `deepseek-chat`)
+- `DEEPSEEK_BASE_URL` - optional OpenAI-compatible endpoint (default: `https://api.deepseek.com`)
 
 ## 📖 Project Structure
 
@@ -340,6 +347,12 @@ After completing this tutorial, consider:
 - Creating multiple boards per user
 - Adding job application notes/attachments
 - Implementing analytics dashboard
+
+## 🤖 AI Assistant
+
+The dashboard includes a floating chat assistant that can discuss your board's jobs and move applications between columns. It uses a DeepSeek-compatible chat completions API from the server (`app/api/chat/route.ts`) and only acts on the signed-in user's board.
+
+Set `DEEPSEEK_API_KEY` in `.env` (or `.env.local`) and restart the dev server. If you use an OpenAI-compatible gateway instead of DeepSeek directly, also set `DEEPSEEK_BASE_URL` and `DEEPSEEK_MODEL`.
 
 ## 📄 License
 

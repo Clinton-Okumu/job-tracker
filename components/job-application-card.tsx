@@ -5,12 +5,17 @@ import { Card, CardContent } from "./ui/card";
 import {
   Banknote,
   Building2,
-  Calendar,
+  Columns3,
   Edit2,
+  Check,
   ExternalLink,
-  GripVertical,
+  Eye,
+  FileText,
   MapPin,
   MoreVertical,
+  Sparkles,
+  Tag,
+  X,
   Trash2,
 } from "lucide-react";
 import {
@@ -36,6 +41,8 @@ import {
 import { Label } from "./ui/label";
 import { Input } from "./ui/input";
 import { Textarea } from "./ui/textarea";
+import { useToast } from "./ui/toast";
+import { useAIAssistant } from "./ai-assistant";
 import React, { useState } from "react";
 
 interface JobApplicationCardProps {
@@ -63,13 +70,42 @@ function getCompanyColor(name: string) {
   return colors[Math.abs(hash) % colors.length];
 }
 
+function DetailBlock({
+  icon,
+  label,
+  children,
+}: {
+  icon: React.ReactNode;
+  label: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className="flex items-start gap-2.5 rounded-xl border border-border/70 bg-white px-3 py-2.5">
+      <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+        {icon}
+      </span>
+      <div className="min-w-0">
+        <p className="text-[11px] font-medium text-muted-foreground">
+          {label}
+        </p>
+        <div className="mt-0.5 break-words text-sm font-medium text-foreground">
+          {children}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export default function JobApplicationCard({
   job,
   columns,
   dragHandleProps,
 }: JobApplicationCardProps) {
+  const [isViewing, setIsViewing] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
+  const { toast } = useToast();
+  const { openChat } = useAIAssistant();
   const [formData, setFormData] = useState({
     company: job.company,
     position: job.position,
@@ -95,9 +131,13 @@ export default function JobApplicationCard({
 
       if (!result.error) {
         setIsEditing(false);
+        toast("Application updated", { variant: "success" });
+      } else {
+        toast(result.error, { variant: "error" });
       }
     } catch (err) {
       console.error("Failed to update job application: ", err);
+      toast("Failed to update application", { variant: "error" });
     }
   }
 
@@ -107,25 +147,46 @@ export default function JobApplicationCard({
       const result = await deleteJobApplication(job._id);
       if (result.error) {
         console.error("Failed to delete job application:", result.error);
+        toast(result.error, { variant: "error" });
+      } else {
+        toast("Application removed", { variant: "success" });
       }
     } catch (err) {
       console.error("Failed to delete job application: ", err);
+      toast("Failed to delete application", { variant: "error" });
     } finally {
       setIsDeleting(false);
     }
   }
 
   async function handleMove(newColumnId: string) {
+    const targetColumnName =
+      columns.find((column) => column._id === newColumnId)?.name ??
+      "another column";
+
     try {
-      await updateJobApplication(job._id, {
+      const result = await updateJobApplication(job._id, {
         columnId: newColumnId,
       });
+
+      if (result.error) {
+        toast(result.error, { variant: "error" });
+      } else {
+        toast(`Moved to ${targetColumnName}`, { variant: "success" });
+      }
     } catch (err) {
       console.error("Failed to move job application: ", err);
+      toast("Failed to move application", { variant: "error" });
     }
   }
 
   const avatarColor = getCompanyColor(job.company || "Company");
+  const currentColumnName = columns.find(
+    (column) => column._id === job.columnId
+  )?.name;
+  const hasQuickDetails = Boolean(
+    job.location || job.salary || job.jobUrl
+  );
 
   return (
     <>
@@ -159,11 +220,12 @@ export default function JobApplicationCard({
                   href={job.jobUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="text-muted-foreground hover:text-primary transition-colors p-1 rounded-md hover:bg-muted"
+                  className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-primary"
                   onClick={(e) => e.stopPropagation()}
                   title="Open Job Link"
+                  aria-label="Open job posting"
                 >
-                  <ExternalLink className="h-3.5 w-3.5" />
+                  <ExternalLink className="h-4 w-4" />
                 </a>
               )}
 
@@ -172,12 +234,32 @@ export default function JobApplicationCard({
                   <Button
                     variant="ghost"
                     size="icon"
-                    className="h-6 w-6 text-muted-foreground hover:text-foreground opacity-60 group-hover:opacity-100 transition-opacity"
+                    className="h-8 w-8 text-muted-foreground transition-opacity hover:text-foreground sm:opacity-60 sm:group-hover:opacity-100"
+                    aria-label={`Actions for ${job.position} at ${job.company}`}
                   >
-                    <MoreVertical className="h-3.5 w-3.5" />
+                    <MoreVertical className="h-4 w-4" />
                   </Button>
                 </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="w-48 rounded-xl shadow-lg border-border/80">
+                <DropdownMenuContent align="end" className="w-52 rounded-xl shadow-lg border-border/80">
+                  <DropdownMenuItem
+                    onClick={() => setIsViewing(true)}
+                    className="gap-2 cursor-pointer"
+                  >
+                    <Eye className="h-3.5 w-3.5 text-muted-foreground" />
+                    <span>View Details</span>
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    onClick={() =>
+                      openChat({
+                        jobId: job._id,
+                        jobLabel: `${job.position} at ${job.company}`,
+                      })
+                    }
+                    className="gap-2 cursor-pointer"
+                  >
+                    <Sparkles className="h-3.5 w-3.5 text-primary" />
+                    <span>Ask AI About This Job</span>
+                  </DropdownMenuItem>
                   <DropdownMenuItem onClick={() => setIsEditing(true)} className="gap-2 cursor-pointer">
                     <Edit2 className="h-3.5 w-3.5 text-muted-foreground" />
                     <span>Edit Details</span>
@@ -256,9 +338,157 @@ export default function JobApplicationCard({
         </CardContent>
       </Card>
 
+      {/* View Job Details Modal */}
+      <Dialog open={isViewing} onOpenChange={setIsViewing}>
+        <DialogContent className="max-h-[90dvh] max-w-[calc(100vw-1.5rem)] overflow-y-auto rounded-2xl p-4 custom-scrollbar sm:max-w-xl sm:p-6">
+          <DialogHeader className="space-y-3 text-left">
+            <div className="flex items-start gap-3 pr-8">
+              <div
+                className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border font-bold text-sm uppercase tracking-wider ${avatarColor}`}
+              >
+                {job.company?.[0] || <Building2 className="h-4 w-4" />}
+              </div>
+              <div className="min-w-0">
+                <DialogTitle className="text-xl font-bold leading-tight text-foreground">
+                  {job.position}
+                </DialogTitle>
+                <DialogDescription className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
+                  <span className="font-medium text-foreground/80">
+                    {job.company}
+                  </span>
+                  {currentColumnName && (
+                    <span className="inline-flex items-center gap-1 rounded-full border border-primary/20 bg-primary/5 px-2 py-0.5 text-[11px] font-medium text-primary">
+                      <Columns3 className="h-3 w-3" />
+                      {currentColumnName}
+                    </span>
+                  )}
+                </DialogDescription>
+              </div>
+            </div>
+          </DialogHeader>
+
+          <div className="space-y-4 pt-1">
+            {hasQuickDetails && (
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                {job.location && (
+                  <DetailBlock
+                    icon={<MapPin className="h-3.5 w-3.5" />}
+                    label="Location"
+                  >
+                    {job.location}
+                  </DetailBlock>
+                )}
+                {job.salary && (
+                  <DetailBlock
+                    icon={<Banknote className="h-3.5 w-3.5" />}
+                    label="Salary"
+                  >
+                    {job.salary}
+                  </DetailBlock>
+                )}
+                {job.jobUrl && (
+                  <DetailBlock
+                    icon={<ExternalLink className="h-3.5 w-3.5" />}
+                    label="Job posting"
+                  >
+                    <a
+                      href={job.jobUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-primary underline-offset-2 hover:underline"
+                    >
+                      {job.jobUrl}
+                    </a>
+                  </DetailBlock>
+                )}
+              </div>
+            )}
+
+            {job.tags && job.tags.length > 0 && (
+              <div>
+                <p className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground">
+                  <Tag className="h-3.5 w-3.5" />
+                  Tags
+                </p>
+                <div className="mt-2 flex flex-wrap gap-1.5">
+                  {job.tags.map((tag, index) => (
+                    <span
+                      key={index}
+                      className="inline-flex items-center rounded-md border border-primary/15 bg-primary/5 px-2 py-0.5 text-[11px] font-medium text-primary"
+                    >
+                      #{tag}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            <div className="rounded-xl border border-border/70 bg-slate-50/60 p-3">
+              <p className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
+                <FileText className="h-3.5 w-3.5 text-muted-foreground" />
+                Description
+              </p>
+              <p className="mt-1.5 whitespace-pre-wrap text-sm leading-relaxed text-muted-foreground">
+                {job.description || "No description added yet."}
+              </p>
+            </div>
+
+            <div className="rounded-xl border border-border/70 bg-slate-50/60 p-3">
+              <p className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
+                <FileText className="h-3.5 w-3.5 text-muted-foreground" />
+                Notes
+              </p>
+              <p className="mt-1.5 whitespace-pre-wrap text-sm leading-relaxed text-muted-foreground">
+                {job.notes || "No notes added yet."}
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-col gap-2 pt-2 sm:flex-row sm:items-center sm:justify-between">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => {
+                setIsViewing(false);
+                openChat({
+                  jobId: job._id,
+                  jobLabel: `${job.position} at ${job.company}`,
+                });
+              }}
+              className="w-full rounded-xl sm:w-auto"
+            >
+              <Sparkles className="h-4 w-4 text-primary" />
+              Ask AI
+            </Button>
+            <div className="grid grid-cols-2 gap-2 sm:flex">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setIsViewing(false)}
+                className="rounded-xl"
+              >
+                <X className="h-4 w-4" />
+                Close
+              </Button>
+              <Button
+                type="button"
+                onClick={() => {
+                  setIsViewing(false);
+                  setIsEditing(true);
+                }}
+                className="rounded-xl shadow-md shadow-primary/20"
+              >
+                <Edit2 className="h-4 w-4" />
+                Edit Details
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+
       {/* Edit Job Modal */}
       <Dialog open={isEditing} onOpenChange={setIsEditing}>
-        <DialogContent className="max-w-xl rounded-2xl p-6">
+        <DialogContent className="max-w-[calc(100vw-1.5rem)] rounded-2xl p-4 sm:max-w-xl sm:p-6">
           <DialogHeader className="space-y-1">
             <DialogTitle className="text-xl font-bold text-foreground">
               Edit Job Application
@@ -269,7 +499,7 @@ export default function JobApplicationCard({
           </DialogHeader>
 
           <form className="space-y-4 pt-2" onSubmit={handleUpdate}>
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div className="space-y-1.5">
                 <Label htmlFor="company" className="text-xs font-semibold">
                   Company *
@@ -300,7 +530,7 @@ export default function JobApplicationCard({
               </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div className="space-y-1.5">
                 <Label htmlFor="location" className="text-xs font-semibold">
                   Location
@@ -401,9 +631,11 @@ export default function JobApplicationCard({
                 onClick={() => setIsEditing(false)}
                 className="rounded-xl"
               >
+                <X className="h-4 w-4" />
                 Cancel
               </Button>
               <Button type="submit" className="rounded-xl shadow-md shadow-primary/20">
+                <Check className="h-4 w-4" />
                 Save Changes
               </Button>
             </DialogFooter>

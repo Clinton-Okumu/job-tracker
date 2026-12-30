@@ -1,6 +1,7 @@
 "use client";
 
 import { signOut } from "@/lib/auth/auth-client";
+import { LogOut } from "lucide-react";
 import { DropdownMenuItem } from "./ui/dropdown-menu";
 import { useRouter } from "next/navigation";
 
@@ -18,6 +19,7 @@ export default function SignOutButton() {
         }
       }}
     >
+      <LogOut className="h-4 w-4" />
       Log Out
     </DropdownMenuItem>
   );

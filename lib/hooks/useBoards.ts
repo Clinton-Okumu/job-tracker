@@ -1,90 +1,71 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { Board, Column, JobApplication } from "../models/models.types";
+import { useState } from "react";
+import { Board, Column } from "../models/models.types";
 import { updateJobApplication } from "../actions/job-applications";
+import { applyMoveToColumns } from "../ordering";
+
+interface BoardState {
+  source: Board | null | undefined;
+  columns: Column[];
+}
 
 export function useBoard(initialBoard?: Board | null) {
-  const [board, setBoard] = useState<Board | null>(initialBoard || null);
-  const [columns, setColumns] = useState<Column[]>(initialBoard?.columns || []);
+  const [local, setLocal] = useState<BoardState>(() => ({
+    source: initialBoard,
+    columns: initialBoard?.columns ?? [],
+  }));
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    if (initialBoard) {
-      setBoard(initialBoard);
-      setColumns(initialBoard.columns || []);
-    }
-  }, [initialBoard]);
+  // Derive fresh server data whenever the initialBoard prop changes, while
+  // keeping optimistic local state until the next server refresh arrives.
+  const columns =
+    local.source === initialBoard
+      ? local.columns
+      : initialBoard?.columns ?? [];
+  const board = initialBoard ?? null;
 
   async function moveJob(
     jobApplicationId: string,
     newColumnId: string,
     newOrder: number
-  ) {
-    setColumns((prev) => {
-      const newColumns = prev.map((col) => ({
-        ...col,
-        jobApplications: [...col.jobApplications],
-      }));
+  ): Promise<boolean> {
+    const previousColumns = columns;
+    const nextColumns = applyMoveToColumns(
+      previousColumns,
+      jobApplicationId,
+      newColumnId,
+      newOrder
+    );
 
-      // Find and remove job from the old column
-
-      let jobToMove: JobApplication | null = null;
-      let oldColumnId: string | null = null;
-
-      for (const col of newColumns) {
-        const jobIndex = col.jobApplications.findIndex(
-          (j) => j._id === jobApplicationId
-        );
-        if (jobIndex !== -1 && jobIndex !== undefined) {
-          jobToMove = col.jobApplications[jobIndex];
-          oldColumnId = col._id;
-          col.jobApplications = col.jobApplications.filter(
-            (job) => job._id !== jobApplicationId
-          );
-          break;
-        }
-      }
-
-      if (jobToMove && oldColumnId) {
-        const targetColumnIndex = newColumns.findIndex(
-          (col) => col._id === newColumnId
-        );
-        if (targetColumnIndex !== -1) {
-          const targetColumn = newColumns[targetColumnIndex];
-          const currentJobs = targetColumn.jobApplications || [];
-
-          const updatedJobs = [...currentJobs];
-          updatedJobs.splice(newOrder, 0, {
-            ...jobToMove,
-            columnId: newColumnId,
-            order: newOrder * 100,
-          });
-
-          const jobsWithUpdatedOrders = updatedJobs.map((job, idx) => ({
-            ...job,
-            order: idx * 100,
-          }));
-
-          newColumns[targetColumnIndex] = {
-            ...targetColumn,
-            jobApplications: jobsWithUpdatedOrders,
-          };
-        }
-      }
-
-      return newColumns;
-    });
+    setError(null);
+    setLocal({ source: initialBoard, columns: nextColumns });
 
     try {
       const result = await updateJobApplication(jobApplicationId, {
         columnId: newColumnId,
         order: newOrder,
       });
+
+      if (result.error) {
+        throw new Error(result.error);
+      }
+
+      return true;
     } catch (err) {
-      console.error("Error", err);
+      setLocal({ source: initialBoard, columns: previousColumns });
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Failed to move job application"
+      );
+      return false;
     }
   }
 
-  return { board, columns, error, moveJob };
+  function clearError() {
+    setError(null);
+  }
+
+  return { board, columns, error, clearError, moveJob };
 }

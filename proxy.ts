@@ -4,18 +4,28 @@ export default async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
   const isSignInPage = pathname.startsWith("/sign-in");
   const isSignUpPage = pathname.startsWith("/sign-up");
+  const isAuthPage = isSignInPage || isSignUpPage;
+  const isProtectedPage =
+    pathname.startsWith("/dashboard") || pathname.startsWith("/assistant");
 
-  if (isSignInPage || isSignUpPage) {
-    try {
-      const { getSession } = await import("./lib/auth/auth");
-      const session = await getSession();
-      if (session?.user) {
-        return NextResponse.redirect(new URL("/dashboard", request.url));
-      }
-    } catch {
-      // Allow through if auth check fails in middleware
-      return NextResponse.next();
+  if (!isAuthPage && !isProtectedPage) {
+    return NextResponse.next();
+  }
+
+  try {
+    const { getSession } = await import("./lib/auth/auth");
+    const session = await getSession();
+
+    if (isAuthPage && session?.user) {
+      return NextResponse.redirect(new URL("/dashboard", request.url));
     }
+
+    if (isProtectedPage && !session?.user) {
+      return NextResponse.redirect(new URL("/sign-in", request.url));
+    }
+  } catch {
+    // Allow through if auth check fails in middleware (pages re-check session)
+    return NextResponse.next();
   }
 
   return NextResponse.next();

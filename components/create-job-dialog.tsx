@@ -1,6 +1,6 @@
 "use client";
 
-import { Building2, DollarSign, Globe, Loader2, MapPin, Plus, Sparkles, Tag } from "lucide-react";
+import { Loader2, Plus, X } from "lucide-react";
 import { Button } from "./ui/button";
 import {
   Dialog,
@@ -16,10 +16,13 @@ import { Input } from "./ui/input";
 import { Textarea } from "./ui/textarea";
 import React, { useState } from "react";
 import { createJobApplication } from "@/lib/actions/job-applications";
+import { useToast } from "./ui/toast";
 
 interface CreateJobApplicationDialogProps {
-  columnId: string;
   boardId: string;
+  columnId?: string;
+  columns?: Array<{ _id: string; name: string }>;
+  variant?: "column" | "header";
 }
 
 const INITIAL_FORM_DATA = {
@@ -34,21 +37,41 @@ const INITIAL_FORM_DATA = {
 };
 
 export default function CreateJobApplicationDialog({
-  columnId,
   boardId,
+  columnId,
+  columns,
+  variant = "column",
 }: CreateJobApplicationDialogProps) {
   const [open, setOpen] = useState<boolean>(false);
   const [loading, setLoading] = useState<boolean>(false);
   const [formData, setFormData] = useState(INITIAL_FORM_DATA);
+  const [selectedColumnId, setSelectedColumnId] = useState(
+    columnId ?? columns?.[0]?._id ?? ""
+  );
+  const { toast } = useToast();
+
+  const resolvedColumnId =
+    columnId ??
+    (columns?.some((column) => column._id === selectedColumnId)
+      ? selectedColumnId
+      : columns?.[0]?._id ?? "");
+
+  const selectedColumnName =
+    columns?.find((column) => column._id === resolvedColumnId)?.name;
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    if (!resolvedColumnId) {
+      toast("Please choose a column", { variant: "error" });
+      return;
+    }
+
     setLoading(true);
 
     try {
       const result = await createJobApplication({
         ...formData,
-        columnId,
+        columnId: resolvedColumnId,
         boardId,
         tags: formData.tags
           .split(",")
@@ -57,13 +80,21 @@ export default function CreateJobApplicationDialog({
       });
 
       if (!result.error) {
+        toast(
+          `Added ${formData.position || "application"}${
+            selectedColumnName ? ` to ${selectedColumnName}` : ""
+          }`,
+          { variant: "success" }
+        );
         setFormData(INITIAL_FORM_DATA);
+        setSelectedColumnId(columnId ?? columns?.[0]?._id ?? "");
         setOpen(false);
       } else {
-        console.error("Failed to create job: ", result.error);
+        toast(result.error, { variant: "error" });
       }
     } catch (err) {
       console.error(err);
+      toast("Failed to add application", { variant: "error" });
     } finally {
       setLoading(false);
     }
@@ -72,15 +103,22 @@ export default function CreateJobApplicationDialog({
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button
-          variant="outline"
-          className="w-full mb-3 justify-center text-muted-foreground border-dashed border-2 hover:border-primary/50 hover:text-primary hover:bg-primary/5 rounded-xl h-10 transition-all gap-2 text-xs font-semibold shadow-2xs"
-        >
-          <Plus className="h-4 w-4" />
-          <span>Add Application</span>
-        </Button>
+        {variant === "header" ? (
+          <Button className="h-10 w-full gap-2 rounded-xl px-4 font-semibold shadow-md shadow-primary/20 sm:w-auto">
+            <Plus className="h-4 w-4" />
+            <span>Add Application</span>
+          </Button>
+        ) : (
+          <Button
+            variant="outline"
+            className="w-full justify-center text-muted-foreground border-dashed border-2 hover:border-primary/50 hover:text-primary hover:bg-primary/5 rounded-xl h-9 transition-all gap-2 text-xs font-semibold shadow-2xs bg-white/70"
+          >
+            <Plus className="h-4 w-4" />
+            <span>Add Application</span>
+          </Button>
+        )}
       </DialogTrigger>
-      <DialogContent className="max-w-xl rounded-2xl p-6">
+      <DialogContent className="max-w-[calc(100vw-1.5rem)] rounded-2xl p-4 sm:max-w-xl sm:p-6">
         <DialogHeader className="space-y-1">
           <DialogTitle className="text-xl font-bold text-foreground flex items-center gap-2">
             <span>New Job Application</span>
@@ -91,7 +129,27 @@ export default function CreateJobApplicationDialog({
         </DialogHeader>
 
         <form className="space-y-4 pt-2" onSubmit={handleSubmit}>
-          <div className="grid grid-cols-2 gap-3">
+          {columns && columns.length > 0 && (
+            <div className="space-y-1.5">
+              <Label htmlFor="column-select" className="text-xs font-semibold">
+                Column *
+              </Label>
+              <select
+                id="column-select"
+                value={resolvedColumnId}
+                onChange={(e) => setSelectedColumnId(e.target.value)}
+                className="flex h-10 w-full rounded-xl border border-input bg-background px-3 text-sm shadow-xs outline-none transition-colors focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
+              >
+                {columns.map((column) => (
+                  <option key={column._id} value={column._id}>
+                    {column.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div className="space-y-1.5">
               <Label htmlFor="company-create" className="text-xs font-semibold">
                 Company *
@@ -124,7 +182,7 @@ export default function CreateJobApplicationDialog({
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div className="space-y-1.5">
               <Label htmlFor="location-create" className="text-xs font-semibold">
                 Location
@@ -225,6 +283,7 @@ export default function CreateJobApplicationDialog({
               onClick={() => setOpen(false)}
               className="rounded-xl"
             >
+              <X className="h-4 w-4" />
               Cancel
             </Button>
             <Button

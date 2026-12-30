@@ -12,8 +12,9 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { signIn } from "@/lib/auth/auth-client";
-import { AlertCircle, Briefcase, Eye, EyeOff, Loader2, Lock, Mail, Sparkles } from "lucide-react";
+import { AlertCircle, Eye, EyeOff, Loader2, Lock, LogIn, Mail } from "lucide-react";
 import Link from "next/link";
+import AppLogo from "@/components/app-logo";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
@@ -43,7 +44,7 @@ export default function SignIn() {
       } else {
         router.push("/dashboard");
       }
-    } catch (err) {
+    } catch {
       setError("An unexpected error occurred. Please try again.");
     } finally {
       setLoading(false);
@@ -51,12 +52,10 @@ export default function SignIn() {
   }
 
   return (
-    <div className="flex min-h-[calc(100vh-4rem)] items-center justify-center p-4 bg-white">
+    <div className="flex min-h-[calc(100dvh-4rem)] items-center justify-center p-4 bg-white">
       <Card className="w-full max-w-md border-gray-200 bg-white shadow-lg rounded-xl">
         <CardHeader className="space-y-2 text-center pb-4">
-          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl bg-primary/10 text-primary mb-2">
-            <Briefcase className="h-6 w-6" />
-          </div>
+          <AppLogo className="mx-auto mb-2 h-12 w-12 drop-shadow-sm" />
           <CardTitle className="text-2xl font-bold tracking-tight text-black">
             Sign In
           </CardTitle>
@@ -129,15 +128,17 @@ export default function SignIn() {
             >
               {loading ? (
                 <>
-                  <Loader2 className="mr-2 h-4 w-4 animate-spin" /> Signing in...
+                  <Loader2 className="h-4 w-4 animate-spin" /> Signing in...
                 </>
               ) : (
-                "Sign In"
+                <>
+                  <LogIn className="h-4 w-4" /> Sign In
+                </>
               )}
             </Button>
 
             <p className="text-center text-sm text-muted-foreground">
-              Don't have an account?{" "}
+              Don&apos;t have an account?{" "}
               <Link
                 href="/sign-up"
                 className="font-semibold text-primary hover:underline underline-offset-4"

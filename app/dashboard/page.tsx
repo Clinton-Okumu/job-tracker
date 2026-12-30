@@ -1,6 +1,8 @@
 import { getSession } from "@/lib/auth/auth";
+import { boardTag } from "@/lib/cache-tags";
 import connectDB from "@/lib/db";
 import { Board } from "@/lib/models";
+import { cacheLife, cacheTag } from "next/cache";
 import { redirect } from "next/navigation";
 import KanbanBoard from "@/components/kanban-board";
 import { Suspense } from "react";
@@ -8,6 +10,8 @@ import { LoadingScreen } from "@/components/ui/spinner";
 
 async function getBoard(userId: string) {
   "use cache";
+  cacheLife("minutes");
+  cacheTag(boardTag(userId));
 
   await connectDB();
 
@@ -50,14 +54,16 @@ async function DashboardPage() {
 
   const board = await getBoard(session.user.id);
 
+  if (!board) {
+    return (
+      <LoadingScreen label="Setting up your board..." />
+    );
+  }
+
   return (
-    <div className="min-h-screen bg-white">
-      <div className="w-full max-w-[1600px] mx-auto p-4 sm:p-6 lg:p-8">
-        <div className="mb-6">
-          <h1 className="text-3xl font-bold text-black">Job Hunt</h1>
-          <p className="text-gray-600">Track your job applications</p>
-        </div>
-        <KanbanBoard board={board} userId={session.user.id} />
+    <div className="min-h-screen bg-gradient-to-b from-slate-50 via-white to-white">
+      <div className="mx-auto w-full max-w-[1600px] p-3 sm:p-6 lg:p-8">
+        <KanbanBoard board={board} userName={session.user.name} />
       </div>
     </div>
   );

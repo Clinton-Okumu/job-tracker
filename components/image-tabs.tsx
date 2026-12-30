@@ -1,6 +1,7 @@
 "use client";
 
 import { Button } from "./ui/button";
+import { Columns3, LayoutGrid, Trophy } from "lucide-react";
 import Image from "next/image";
 import { useState } from "react";
 
@@ -8,39 +9,42 @@ export default function ImageTabs() {
   const [activeTab, setActiveTab] = useState("organize"); // organize, hired, boards
 
   return (
-    <section className="border-t bg-white py-16">
+    <section className="border-t bg-white py-12 sm:py-16">
       <div className="container mx-auto px-4">
         <div className="mx-auto max-w-6xl">
           {/* Tabs */}
-          <div className="flex gap-2 justify-center mb-8">
+          <div className="mb-6 flex flex-wrap justify-center gap-2 sm:mb-8">
             <Button
               onClick={() => setActiveTab("organize")}
-              className={`rounded-lg px-6 py-3 text-sm font-medium transition-colors ${
+              className={`h-auto rounded-lg px-3 py-2 text-xs font-medium transition-colors sm:px-6 sm:py-3 sm:text-sm ${
                 activeTab === "organize"
                   ? "bg-primary text-white"
                   : "bg-gray-100 text-gray-700 hover:bg-gray-200"
               }`}
             >
+              <LayoutGrid className="h-4 w-4" />
               Organize Applications
             </Button>
             <Button
               onClick={() => setActiveTab("hired")}
-              className={`rounded-lg px-6 py-3 text-sm font-medium transition-colors ${
+              className={`h-auto rounded-lg px-3 py-2 text-xs font-medium transition-colors sm:px-6 sm:py-3 sm:text-sm ${
                 activeTab === "hired"
                   ? "bg-primary text-white"
                   : "bg-gray-100 text-gray-700 hover:bg-gray-200"
               }`}
             >
+              <Trophy className="h-4 w-4" />
               Get Hired
             </Button>
             <Button
               onClick={() => setActiveTab("boards")}
-              className={`rounded-lg px-6 py-3 text-sm font-medium transition-colors ${
+              className={`h-auto rounded-lg px-3 py-2 text-xs font-medium transition-colors sm:px-6 sm:py-3 sm:text-sm ${
                 activeTab === "boards"
                   ? "bg-primary text-white"
                   : "bg-gray-100 text-gray-700 hover:bg-gray-200"
               }`}
             >
+              <Columns3 className="h-4 w-4" />
               Manage Boards
             </Button>
           </div>
@@ -51,6 +55,7 @@ export default function ImageTabs() {
                 alt="Organize Applications"
                 width={1200}
                 height={800}
+                className="h-auto w-full"
               />
             )}
 
@@ -60,6 +65,7 @@ export default function ImageTabs() {
                 alt="Organize Applications"
                 width={1200}
                 height={800}
+                className="h-auto w-full"
               />
             )}
 
@@ -69,6 +75,7 @@ export default function ImageTabs() {
                 alt="Organize Applications"
                 width={1200}
                 height={800}
+                className="h-auto w-full"
               />
             )}
           </div>
