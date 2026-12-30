@@ -84,6 +84,7 @@ const UPDATABLE_FIELDS = [
   "notes",
   "salary",
   "jobUrl",
+  "appliedDate",
   "tags",
   "description",
 ] as const;

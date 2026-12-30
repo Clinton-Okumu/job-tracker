@@ -7,6 +7,7 @@ export interface JobApplication {
   notes?: string;
   salary?: string;
   jobUrl?: string;
+  appliedDate?: string | null;
   order: number;
   columnId?: string;
   tags?: string[];

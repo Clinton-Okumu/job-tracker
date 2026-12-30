@@ -7,7 +7,6 @@ import {
   CardDescription,
   CardFooter,
   CardHeader,
-  CardTitle,
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -52,13 +51,17 @@ export default function SignIn() {
   }
 
   return (
-    <div className="flex min-h-[calc(100dvh-4rem)] items-center justify-center p-4 bg-white">
+    <main
+      id="main-content"
+      tabIndex={-1}
+      className="flex min-h-[calc(100dvh-4rem)] items-center justify-center p-4 bg-white focus:outline-none"
+    >
       <Card className="w-full max-w-md border-gray-200 bg-white shadow-lg rounded-xl">
         <CardHeader className="space-y-2 text-center pb-4">
           <AppLogo className="mx-auto mb-2 h-12 w-12 drop-shadow-sm" />
-          <CardTitle className="text-2xl font-bold tracking-tight text-black">
+          <h1 className="text-2xl font-bold tracking-tight text-black">
             Sign In
-          </CardTitle>
+          </h1>
           <CardDescription className="text-gray-600 text-sm">
             Enter your credentials to access your job applications
           </CardDescription>
@@ -162,6 +165,6 @@ export default function SignIn() {
           </CardFooter>
         </form>
       </Card>
-    </div>
+    </main>
   );
 }

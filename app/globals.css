@@ -7,7 +7,7 @@
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-mono: ui-monospace, "SFMono-Regular", Menlo, monospace;
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -44,6 +44,9 @@
 }
 
 :root {
+  /* The UI is light-only (dark tokens below are unused); keep native
+     controls, scrollbars, and pickers matched to it. */
+  color-scheme: light;
   --radius: 0.625rem;
   --background: oklch(1 0 0);
   --foreground: oklch(0.145 0 0);
@@ -51,18 +54,18 @@
   --card-foreground: oklch(0.145 0 0);
   --popover: oklch(1 0 0);
   --popover-foreground: oklch(0.145 0 0);
-  --primary: #f76382;
+  --primary: #d63355;
   --primary-foreground: oklch(1 0 0);
   --secondary: oklch(0.97 0 0);
   --secondary-foreground: oklch(0.145 0 0);
   --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
+  --muted-foreground: oklch(0.52 0 0);
   --accent: oklch(0.98 0.01 340);
-  --accent-foreground: #f76382;
+  --accent-foreground: #d63355;
   --destructive: oklch(0.577 0.245 27.325);
   --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
-  --ring: #f76382;
+  --input: oklch(0.65 0 0);
+  --ring: #d63355;
   --chart-1: oklch(0.646 0.222 41.116);
   --chart-2: oklch(0.6 0.118 184.704);
   --chart-3: oklch(0.398 0.07 227.392);
@@ -70,12 +73,12 @@
   --chart-5: oklch(0.769 0.188 70.08);
   --sidebar: oklch(0.985 0 0);
   --sidebar-foreground: oklch(0.145 0 0);
-  --sidebar-primary: #f76382;
+  --sidebar-primary: #d63355;
   --sidebar-primary-foreground: oklch(1 0 0);
   --sidebar-accent: oklch(0.98 0.01 340);
-  --sidebar-accent-foreground: #f76382;
+  --sidebar-accent-foreground: #d63355;
   --sidebar-border: oklch(0.922 0 0);
-  --sidebar-ring: #f76382;
+  --sidebar-ring: #d63355;
 }
 
 .dark {
@@ -131,6 +134,64 @@
   p,
   li {
     text-wrap: pretty;
+  }
+  a:not([data-slot="button"]):focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+}
+
+/* Visually hidden but available to assistive technology (skip links, status). */
+.visually-hidden:where(:not(:focus-within, :active)) {
+  position: absolute !important;
+  clip-path: inset(50%) !important;
+  overflow: hidden !important;
+  width: 1px !important;
+  height: 1px !important;
+  margin: -1px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  white-space: nowrap !important;
+}
+
+.skip-link:focus-visible {
+  position: fixed;
+  top: calc(env(safe-area-inset-top, 0px) + 0.5rem);
+  inset-inline-start: calc(env(safe-area-inset-left, 0px) + 0.5rem);
+  z-index: 100;
+  border-radius: 0.5rem;
+  background: var(--primary);
+  color: var(--primary-foreground);
+  padding: 0.5rem 0.875rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+/* Reduced motion: slow persistent spinners instead of stopping them, and
+   drop pulse/entrance animation case-by-case rather than globally. */
+@media (prefers-reduced-motion: reduce) {
+  .animate-spin {
+    animation-duration: 6s;
+  }
+  .animate-pulse {
+    animation: none;
+  }
+  .animate-in,
+  .animate-out {
+    animation-duration: 1ms;
+  }
+}
+
+/* Forced Colors: system colors replace author colors and shadows vanish,
+   so keep focus outlines and skeleton fills on system keywords. */
+@media (forced-colors: active) {
+  :where(a, button, input, select, textarea, [tabindex]):focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: 2px;
+  }
+  .board-skeleton-bar {
+    forced-color-adjust: none;
+    background-color: GrayText;
   }
 }
 
@@ -244,9 +305,13 @@
 }
 
 /* Custom modern scrollbar for Kanban board */
+.custom-scrollbar {
+  scrollbar-color: oklch(0.6 0.01 250) transparent;
+}
+
 .custom-scrollbar::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
+  width: 8px;
+  height: 8px;
 }
 
 .custom-scrollbar::-webkit-scrollbar-track {
@@ -254,10 +319,10 @@
 }
 
 .custom-scrollbar::-webkit-scrollbar-thumb {
-  background: oklch(0.8 0.01 250);
+  background: oklch(0.6 0.01 250);
   border-radius: 9999px;
 }
 
 .custom-scrollbar::-webkit-scrollbar-thumb:hover {
-  background: oklch(0.65 0.02 250);
+  background: oklch(0.5 0.01 250);
 }

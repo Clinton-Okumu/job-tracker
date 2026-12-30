@@ -75,7 +75,7 @@ export async function deleteChatSession(id: string) {
 
   await connectDB();
 
-  const deleted = await ChatSession.findOneAndDelete({ _id: id, userId });
+  const deleted = await ChatSession.findOneAndDelete({ _id: id, userId }).lean();
   if (!deleted) return { error: "Chat not found" };
 
   return { success: true as const };

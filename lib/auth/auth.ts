@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { betterAuth } from "better-auth";
 import { mongodbAdapter } from "better-auth/adapters/mongodb";
 import { headers } from "next/headers";
@@ -71,13 +72,16 @@ export function getAuth() {
   return authPromise;
 }
 
-export async function getSession() {
-  // Read request headers before initializing auth/DB so build-time
-  // prerendering defers to request time instead of connecting to MongoDB.
+/**
+ * Per-request memoized session lookup. Read request headers before
+ * initializing auth/DB so build-time prerendering defers to request time
+ * instead of connecting to MongoDB.
+ */
+export const getSession = cache(async () => {
   const requestHeaders = await headers();
   const auth = await getAuth();
 
   return auth.api.getSession({
     headers: requestHeaders,
   });
-}
+});

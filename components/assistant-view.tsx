@@ -11,12 +11,12 @@ import {
   X,
 } from "lucide-react";
 import { Button } from "./ui/button";
+import { useAIAssistant } from "./ai-assistant";
 import {
   ChatComposer,
   ChatHistoryList,
   ChatMessageList,
-  useAIAssistant,
-} from "./ai-assistant";
+} from "./ai-assistant-panel";
 
 export default function AssistantView({ userName }: { userName?: string }) {
   const {
@@ -32,7 +32,11 @@ export default function AssistantView({ userName }: { userName?: string }) {
   const hasConversation = messages.length > 0 || loading;
 
   return (
-    <div className="min-h-[calc(100dvh-4rem)] bg-gradient-to-b from-slate-50 via-white to-white">
+    <main
+      id="main-content"
+      tabIndex={-1}
+      className="min-h-[calc(100dvh-4rem)] bg-gradient-to-b from-slate-50 via-white to-white focus:outline-none"
+    >
       <div className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 lg:px-8">
         {/* Page header */}
         <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -251,6 +255,6 @@ export default function AssistantView({ userName }: { userName?: string }) {
           </section>
         </div>
       </div>
-    </div>
+    </main>
   );
 }

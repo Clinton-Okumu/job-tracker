@@ -1,6 +1,6 @@
 "use server";
 
-import { updateTag } from "next/cache";
+import { revalidateTag, updateTag } from "next/cache";
 import { getSession } from "../auth/auth";
 import { boardTag } from "../cache-tags";
 import {
@@ -47,7 +47,20 @@ export async function updateJobApplication(
   );
 
   if (!("error" in result)) {
-    updateTag(boardTag(session.user.id));
+    // Pure moves (drag/menu) are applied optimistically on the client, so
+    // mark the board stale without forcing an immediate full re-render.
+    // Full edits still use updateTag so the client sees the saved result.
+    const keys = Object.keys(updates).filter(
+      (key) => updates[key as keyof typeof updates] !== undefined
+    );
+    const isMoveOnly = keys.every(
+      (key) => key === "columnId" || key === "order"
+    );
+    if (isMoveOnly) {
+      revalidateTag(boardTag(session.user.id), "max");
+    } else {
+      updateTag(boardTag(session.user.id));
+    }
   }
 
   return result;

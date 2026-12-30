@@ -5,6 +5,7 @@ import { Card, CardContent } from "./ui/card";
 import {
   Banknote,
   Building2,
+  CalendarDays,
   Columns3,
   Edit2,
   Check,
@@ -42,13 +43,23 @@ import { Label } from "./ui/label";
 import { Input } from "./ui/input";
 import { Textarea } from "./ui/textarea";
 import { useToast } from "./ui/toast";
-import { useAIAssistant } from "./ai-assistant";
-import React, { useState } from "react";
+import { useAssistantActions } from "./ai-assistant";
+import { formatJobDate, toDateInputValue } from "@/lib/date-utils";
+import React, { memo, useState } from "react";
 
 interface JobApplicationCardProps {
   job: JobApplication;
   columns: Column[];
   dragHandleProps?: React.HTMLAttributes<HTMLElement>;
+  onMoveJobToColumn?: (
+    jobId: string,
+    targetColumnId: string
+  ) => Promise<boolean>;
+  onUpdateJobLocal?: (
+    jobId: string,
+    fields: Partial<JobApplication>
+  ) => () => void;
+  onDeleteJobLocal?: (jobId: string) => () => void;
 }
 
 const REQUIRED_FIELD_MESSAGE = "This field needs to be filled.";
@@ -98,16 +109,19 @@ function DetailBlock({
   );
 }
 
-export default function JobApplicationCard({
+function JobApplicationCardInner({
   job,
   columns,
   dragHandleProps,
+  onMoveJobToColumn,
+  onUpdateJobLocal,
+  onDeleteJobLocal,
 }: JobApplicationCardProps) {
   const [isViewing, setIsViewing] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
   const { toast } = useToast();
-  const { openChat } = useAIAssistant();
+  const { openChat } = useAssistantActions();
   const [errors, setErrors] = useState<{
     company?: string;
     position?: string;
@@ -119,6 +133,7 @@ export default function JobApplicationCard({
     notes: job.notes || "",
     salary: job.salary || "",
     jobUrl: job.jobUrl || "",
+    appliedDate: toDateInputValue(job.appliedDate),
     columnId: job.columnId || "",
     tags: job.tags?.join(", ") || "",
     description: job.description || "",
@@ -140,41 +155,54 @@ export default function JobApplicationCard({
     }
 
     setErrors({});
+
+    const parsedTags = formData.tags
+      .split(",")
+      .map((tag) => tag.trim())
+      .filter((tag) => tag.length > 0);
+    const trimmedFields = {
+      ...formData,
+      company: formData.company.trim(),
+      position: formData.position.trim(),
+      tags: parsedTags,
+    };
+    const rollback = onUpdateJobLocal?.(job._id, {
+      ...trimmedFields,
+      appliedDate: formData.appliedDate || null,
+    });
+
     try {
-      const result = await updateJobApplication(job._id, {
-        ...formData,
-        company: formData.company.trim(),
-        position: formData.position.trim(),
-        tags: formData.tags
-          .split(",")
-          .map((tag) => tag.trim())
-          .filter((tag) => tag.length > 0),
-      });
+      const result = await updateJobApplication(job._id, trimmedFields);
 
       if (!result.error) {
         setErrors({});
         setIsEditing(false);
         toast("Application updated", { variant: "success" });
       } else {
+        rollback?.();
         toast(result.error, { variant: "error" });
       }
     } catch (err) {
+      rollback?.();
       console.error("Failed to update job application: ", err);
       toast("Failed to update application", { variant: "error" });
     }
   }
 
   async function handleDelete() {
+    const rollback = onDeleteJobLocal?.(job._id);
     setIsDeleting(true);
     try {
       const result = await deleteJobApplication(job._id);
       if (result.error) {
+        rollback?.();
         console.error("Failed to delete job application:", result.error);
         toast(result.error, { variant: "error" });
       } else {
         toast("Application removed", { variant: "success" });
       }
     } catch (err) {
+      rollback?.();
       console.error("Failed to delete job application: ", err);
       toast("Failed to delete application", { variant: "error" });
     } finally {
@@ -186,6 +214,14 @@ export default function JobApplicationCard({
     const targetColumnName =
       columns.find((column) => column._id === newColumnId)?.name ??
       "another column";
+
+    if (onMoveJobToColumn) {
+      const moved = await onMoveJobToColumn(job._id, newColumnId);
+      if (moved) {
+        toast(`Moved to ${targetColumnName}`, { variant: "success" });
+      }
+      return;
+    }
 
     try {
       const result = await updateJobApplication(job._id, {
@@ -208,13 +244,13 @@ export default function JobApplicationCard({
     (column) => column._id === job.columnId
   )?.name;
   const hasQuickDetails = Boolean(
-    job.location || job.salary || job.jobUrl
+    job.location || job.salary || job.jobUrl || job.appliedDate
   );
 
   return (
     <>
       <Card
-        className="group relative cursor-grab active:cursor-grabbing rounded-xl border border-border/70 bg-card p-0 shadow-sm shadow-slate-900/5 transition-all duration-200 hover:border-primary/40 hover:shadow-lg hover:shadow-slate-900/10 hover:-translate-y-0.5 overflow-hidden"
+        className="group relative cursor-grab active:cursor-grabbing rounded-xl border border-border/70 bg-card p-0 shadow-sm shadow-slate-900/5 transition-[transform,box-shadow,border-color] duration-200 hover:border-primary/40 hover:shadow-lg hover:shadow-slate-900/10 motion-safe:hover:-translate-y-0.5 overflow-hidden"
         {...dragHandleProps}
       >
         <CardContent className="p-3.5 space-y-2.5">
@@ -327,8 +363,8 @@ export default function JobApplicationCard({
             </p>
           )}
 
-          {/* Details Row: Location & Salary */}
-          {(job.location || job.salary) && (
+          {/* Details Row: Location, Salary & Applied Date */}
+          {(job.location || job.salary || job.appliedDate) && (
             <div className="flex flex-wrap items-center gap-2 text-[11px] text-muted-foreground font-medium pt-0.5">
               {job.location && (
                 <span className="inline-flex items-center gap-1 rounded-md bg-muted/60 px-2 py-0.5">
@@ -340,6 +376,12 @@ export default function JobApplicationCard({
                 <span className="inline-flex items-center gap-1 rounded-md bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 font-semibold px-2 py-0.5">
                   <Banknote className="h-3 w-3" />
                   {job.salary}
+                </span>
+              )}
+              {job.appliedDate && (
+                <span className="inline-flex items-center gap-1 rounded-md bg-sky-500/10 px-2 py-0.5 text-sky-700 dark:text-sky-400">
+                  <CalendarDays className="h-3 w-3" />
+                  Applied {formatJobDate(job.appliedDate)}
                 </span>
               )}
             </div>
@@ -362,6 +404,7 @@ export default function JobApplicationCard({
       </Card>
 
       {/* View Job Details Modal */}
+      {isViewing && (
       <Dialog open={isViewing} onOpenChange={setIsViewing}>
         <DialogContent className="max-h-[calc(100dvh-2rem)] max-w-[calc(100%-1.5rem)] overflow-y-auto rounded-2xl p-4 custom-scrollbar sm:max-w-xl sm:p-6">
           <DialogHeader className="space-y-3 text-left">
@@ -407,6 +450,14 @@ export default function JobApplicationCard({
                     label="Salary"
                   >
                     {job.salary}
+                  </DetailBlock>
+                )}
+                {job.appliedDate && (
+                  <DetailBlock
+                    icon={<CalendarDays className="h-3.5 w-3.5" />}
+                    label="Applied date"
+                  >
+                    {formatJobDate(job.appliedDate)}
                   </DetailBlock>
                 )}
                 {job.jobUrl && (
@@ -509,8 +560,10 @@ export default function JobApplicationCard({
           </div>
         </DialogContent>
       </Dialog>
+      )}
 
       {/* Edit Job Modal */}
+      {isEditing && (
       <Dialog open={isEditing} onOpenChange={setIsEditing}>
         <DialogContent className="max-w-[calc(100%-1.5rem)] rounded-2xl p-4 sm:max-w-xl sm:p-6">
           <DialogHeader className="space-y-1 pr-12">
@@ -615,28 +668,48 @@ export default function JobApplicationCard({
               </div>
             </div>
 
-            <div className="space-y-1.5">
-              <Label htmlFor="jobUrl" className="text-xs font-semibold">
-                Job Posting URL{" "}
-                <span className="font-normal text-muted-foreground">
-                  (optional)
-                </span>
-              </Label>
-              <Input
-                id="jobUrl"
-                name="jobUrl"
-                type="url"
-                inputMode="url"
-                autoCapitalize="none"
-                autoCorrect="off"
-                spellCheck={false}
-                placeholder="https://..."
-                value={formData.jobUrl}
-                onChange={(e) =>
-                  setFormData({ ...formData, jobUrl: e.target.value })
-                }
-                className="rounded-xl h-10"
-              />
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div className="space-y-1.5">
+                <Label htmlFor="appliedDate" className="text-xs font-semibold">
+                  Applied Date{" "}
+                  <span className="font-normal text-muted-foreground">
+                    (optional)
+                  </span>
+                </Label>
+                <Input
+                  id="appliedDate"
+                  name="appliedDate"
+                  type="date"
+                  value={formData.appliedDate}
+                  onChange={(e) =>
+                    setFormData({ ...formData, appliedDate: e.target.value })
+                  }
+                  className="rounded-xl h-11 sm:h-10"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="jobUrl" className="text-xs font-semibold">
+                  Job Posting URL{" "}
+                  <span className="font-normal text-muted-foreground">
+                    (optional)
+                  </span>
+                </Label>
+                <Input
+                  id="jobUrl"
+                  name="jobUrl"
+                  type="url"
+                  inputMode="url"
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  spellCheck={false}
+                  placeholder="https://..."
+                  value={formData.jobUrl}
+                  onChange={(e) =>
+                    setFormData({ ...formData, jobUrl: e.target.value })
+                  }
+                  className="rounded-xl h-11 sm:h-10"
+                />
+              </div>
             </div>
 
             <div className="space-y-1.5">
@@ -713,6 +786,9 @@ export default function JobApplicationCard({
           </form>
         </DialogContent>
       </Dialog>
+      )}
     </>
   );
 }
+
+export default memo(JobApplicationCardInner);

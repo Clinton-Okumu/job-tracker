@@ -6,7 +6,7 @@ import Link from "next/link";
 export default function Home() {
   return (
     <div className="flex min-h-dvh flex-col bg-white">
-      <main className="flex-1">
+      <main id="main-content" tabIndex={-1} className="flex-1 focus:outline-none">
         {/* Hero Section */}
         <section className="container mx-auto px-4 py-14 sm:py-24 lg:py-32">
           <div className="mx-auto max-w-4xl text-center">
@@ -44,9 +44,9 @@ export default function Home() {
                 <div className="mb-4 inline-flex h-12 w-12 items-center justify-center rounded-lg bg-primary/10">
                   <Briefcase className="h-6 w-6 text-primary" />
                 </div>
-                <h3 className="mb-2.5 text-xl font-semibold text-black sm:mb-3 sm:text-2xl">
+                <h2 className="mb-2.5 text-xl font-semibold text-black sm:mb-3 sm:text-2xl">
                   Organize Applications
-                </h3>
+                </h2>
                 <p className="text-muted-foreground">
                   Create custom boards and columns to track your job
                   applications at every stage of the process.
@@ -56,9 +56,9 @@ export default function Home() {
                 <div className="mb-4 inline-flex h-12 w-12 items-center justify-center rounded-lg bg-primary/10">
                   <TrendingUp className="h-6 w-6 text-primary" />
                 </div>
-                <h3 className="mb-2.5 text-xl font-semibold text-black sm:mb-3 sm:text-2xl">
+                <h2 className="mb-2.5 text-xl font-semibold text-black sm:mb-3 sm:text-2xl">
                   Track Progress
-                </h3>
+                </h2>
                 <p className="text-muted-foreground">
                   Monitor your application status from applied to interview to
                   offer with visual Kanban boards.
@@ -68,9 +68,9 @@ export default function Home() {
                 <div className="mb-4 inline-flex h-12 w-12 items-center justify-center rounded-lg bg-primary/10">
                   <CheckCircle2 className="h-6 w-6 text-primary" />
                 </div>
-                <h3 className="mb-2.5 text-xl font-semibold text-black sm:mb-3 sm:text-2xl">
+                <h2 className="mb-2.5 text-xl font-semibold text-black sm:mb-3 sm:text-2xl">
                   Stay Organized
-                </h3>
+                </h2>
                 <p className="text-muted-foreground">
                   Never lose track of an application. Keep all your job search
                   information in one centralized place.

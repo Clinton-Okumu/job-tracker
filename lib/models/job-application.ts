@@ -85,5 +85,8 @@ const JobApplicationSchema = new Schema<IJobApplication>(
   }
 );
 
+JobApplicationSchema.index({ columnId: 1, order: 1, _id: 1 });
+JobApplicationSchema.index({ columnId: 1, boardId: 1, userId: 1 });
+
 export default mongoose.models.JobApplication ||
   mongoose.model<IJobApplication>("JobApplication", JobApplicationSchema);

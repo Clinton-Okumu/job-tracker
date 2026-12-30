@@ -18,7 +18,7 @@ import {
   X,
   XCircle,
 } from "lucide-react";
-import { Card, CardContent, CardTitle } from "./ui/card";
+import { Card, CardContent } from "./ui/card";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -67,7 +67,13 @@ import {
   verticalListSortingStrategy,
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { useState } from "react";
+import {
+  memo,
+  useCallback,
+  useDeferredValue,
+  useMemo,
+  useState,
+} from "react";
 
 interface KanbanBoardProps {
   board: Board;
@@ -139,31 +145,14 @@ function getColumnConfig(name: string): ColConfig {
   return COLUMN_CONFIGS[name.trim().toLowerCase()] ?? FALLBACK_CONFIG;
 }
 
-function matchesSearch(job: JobApplication, query: string) {
-  const term = query.trim().toLowerCase();
-  if (!term) return true;
-
-  const haystack = [
-    job.company,
-    job.position,
-    job.location,
-    job.description,
-    job.notes,
-    job.salary,
-    ...(job.tags ?? []),
-  ];
-
-  return haystack.some(
-    (value) => typeof value === "string" && value.toLowerCase().includes(term)
-  );
-}
-
 function EmptyBoardState({
   boardId,
   columns,
+  onJobCreated,
 }: {
   boardId: string;
   columns: Column[];
+  onJobCreated?: (job: JobApplication) => void;
 }) {
   return (
     <div className="flex min-h-[420px] flex-1 flex-col items-center justify-center rounded-2xl border border-dashed border-border/80 bg-white/80 px-4 py-10 text-center shadow-lg shadow-slate-900/5 sm:px-6 sm:py-14">
@@ -182,6 +171,7 @@ function EmptyBoardState({
           boardId={boardId}
           columns={columns}
           variant="header"
+          onJobCreated={onJobCreated}
         />
       </div>
 
@@ -208,6 +198,13 @@ function DroppableColumn({
   sortedColumns,
   searchQuery,
   isFiltering,
+  onMoveJobToColumn,
+  onUpdateJobLocal,
+  onDeleteJobLocal,
+  onJobCreated,
+  onRenameColumnLocal,
+  onClearColumnLocal,
+  onDeleteColumnLocal,
 }: {
   column: Column;
   columnCount: number;
@@ -215,6 +212,19 @@ function DroppableColumn({
   sortedColumns: Column[];
   searchQuery: string;
   isFiltering: boolean;
+  onMoveJobToColumn?: (
+    jobId: string,
+    targetColumnId: string
+  ) => Promise<boolean>;
+  onUpdateJobLocal?: (
+    jobId: string,
+    fields: Partial<JobApplication>
+  ) => () => void;
+  onDeleteJobLocal?: (jobId: string) => () => void;
+  onJobCreated?: (job: JobApplication) => void;
+  onRenameColumnLocal?: (columnId: string, name: string) => () => void;
+  onClearColumnLocal?: (columnId: string) => () => void;
+  onDeleteColumnLocal?: (columnId: string) => () => void;
 }) {
   const [renameOpen, setRenameOpen] = useState(false);
   const [renameValue, setRenameValue] = useState(column.name);
@@ -231,10 +241,38 @@ function DroppableColumn({
     },
   });
 
-  const allJobs = sortByOrder(column.jobApplications ?? []);
-  const visibleJobs = isFiltering
-    ? allJobs.filter((job) => matchesSearch(job, searchQuery))
-    : allJobs;
+  const allJobs = useMemo(
+    () => sortByOrder(column.jobApplications ?? []),
+    [column.jobApplications]
+  );
+
+  const searchableJobs = useMemo(
+    () =>
+      allJobs.map((job) => ({
+        job,
+        text: [
+          job.company,
+          job.position,
+          job.location,
+          job.description,
+          job.notes,
+          job.salary,
+          ...(job.tags ?? []),
+        ]
+          .filter(Boolean)
+          .join(" ")
+          .toLowerCase(),
+      })),
+    [allJobs]
+  );
+
+  const visibleJobs = useMemo(() => {
+    if (!isFiltering) return allJobs;
+    const term = searchQuery.trim().toLowerCase();
+    return searchableJobs
+      .filter((entry) => entry.text.includes(term))
+      .map((entry) => entry.job);
+  }, [allJobs, isFiltering, searchQuery, searchableJobs]);
 
   const config = getColumnConfig(column.name);
   const hasJobs = allJobs.length > 0;
@@ -245,16 +283,19 @@ function DroppableColumn({
     const trimmed = renameValue.trim();
     if (!trimmed) return;
 
+    const rollback = onRenameColumnLocal?.(column._id, trimmed);
     setIsBusy(true);
     try {
       const result = await renameColumn(column._id, trimmed);
       if (result.error) {
+        rollback?.();
         toast(result.error, { variant: "error" });
       } else {
         toast(`Renamed column to ${trimmed}`, { variant: "success" });
         setRenameOpen(false);
       }
     } catch (err) {
+      rollback?.();
       console.error("Failed to rename column:", err);
       toast("Failed to rename column", { variant: "error" });
     } finally {
@@ -263,10 +304,12 @@ function DroppableColumn({
   }
 
   async function handleClear() {
+    const rollback = onClearColumnLocal?.(column._id);
     setIsBusy(true);
     try {
       const result = await clearColumn(column._id);
       if (!("success" in result)) {
+        rollback?.();
         toast(result.error, { variant: "error" });
       } else {
         toast(
@@ -278,6 +321,7 @@ function DroppableColumn({
         setClearOpen(false);
       }
     } catch (err) {
+      rollback?.();
       console.error("Failed to clear column:", err);
       toast("Failed to clear column", { variant: "error" });
     } finally {
@@ -286,16 +330,19 @@ function DroppableColumn({
   }
 
   async function handleDelete() {
+    const rollback = onDeleteColumnLocal?.(column._id);
     setIsBusy(true);
     try {
       const result = await deleteColumn(column._id);
       if (result.error) {
+        rollback?.();
         toast(result.error, { variant: "error" });
       } else {
         toast(`Deleted column ${column.name}`, { variant: "success" });
         setDeleteOpen(false);
       }
     } catch (err) {
+      rollback?.();
       console.error("Failed to delete column:", err);
       toast("Failed to delete column", { variant: "error" });
     } finally {
@@ -321,9 +368,9 @@ function DroppableColumn({
             >
               {config.icon}
             </span>
-            <CardTitle className="min-w-0 break-words text-sm font-semibold text-foreground">
+            <h2 className="min-w-0 break-words text-sm font-semibold text-foreground">
               {column.name}
-            </CardTitle>
+            </h2>
             <span
               className={`inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full px-1.5 text-[11px] font-semibold tabular-nums ${config.badge}`}
               aria-label={`${allJobs.length} application${
@@ -413,14 +460,24 @@ function DroppableColumn({
               items={visibleJobs.map((job) => job._id)}
               strategy={verticalListSortingStrategy}
             >
-              {visibleJobs.map((job) => (
-                <SortableJobCard
-                  key={job._id}
-                  job={{ ...job, columnId: job.columnId || column._id }}
-                  columns={sortedColumns}
-                  disabled={isFiltering}
-                />
-              ))}
+              <ul className="space-y-2">
+                {visibleJobs.map((job) => (
+                  <li key={job._id} className="min-w-0">
+                    <SortableJobCard
+                      job={
+                        job.columnId === column._id
+                          ? job
+                          : { ...job, columnId: column._id }
+                      }
+                      columns={sortedColumns}
+                      disabled={isFiltering}
+                      onMoveJobToColumn={onMoveJobToColumn}
+                      onUpdateJobLocal={onUpdateJobLocal}
+                      onDeleteJobLocal={onDeleteJobLocal}
+                    />
+                  </li>
+                ))}
+              </ul>
             </SortableContext>
           )}
 
@@ -428,12 +485,14 @@ function DroppableColumn({
             <CreateJobApplicationDialog
               columnId={column._id}
               boardId={boardId}
+              onJobCreated={onJobCreated}
             />
           )}
         </CardContent>
       </Card>
 
       {/* Rename Column Dialog */}
+      {renameOpen && (
       <Dialog open={renameOpen} onOpenChange={setRenameOpen}>
         <DialogContent className="max-w-[calc(100%-1.5rem)] rounded-2xl p-5 sm:max-w-sm sm:p-6">
           <DialogHeader className="space-y-1 pr-10">
@@ -485,8 +544,10 @@ function DroppableColumn({
           </form>
         </DialogContent>
       </Dialog>
+      )}
 
       {/* Clear Column Dialog */}
+      {clearOpen && (
       <Dialog open={clearOpen} onOpenChange={setClearOpen}>
         <DialogContent className="max-w-[calc(100%-1.5rem)] rounded-2xl p-5 sm:max-w-sm sm:p-6">
           <DialogHeader className="space-y-1 pr-10">
@@ -526,8 +587,10 @@ function DroppableColumn({
           </DialogFooter>
         </DialogContent>
       </Dialog>
+      )}
 
       {/* Delete Column Dialog */}
+      {deleteOpen && (
       <Dialog open={deleteOpen} onOpenChange={setDeleteOpen}>
         <DialogContent className="max-w-[calc(100%-1.5rem)] rounded-2xl p-5 sm:max-w-sm sm:p-6">
           <DialogHeader className="space-y-1 pr-10">
@@ -565,18 +628,33 @@ function DroppableColumn({
           </DialogFooter>
         </DialogContent>
       </Dialog>
+      )}
     </>
   );
 }
 
-function SortableJobCard({
+const MemoDroppableColumn = memo(DroppableColumn);
+
+function SortableJobCardInner({
   job,
   columns,
   disabled,
+  onMoveJobToColumn,
+  onUpdateJobLocal,
+  onDeleteJobLocal,
 }: {
   job: JobApplication;
   columns: Column[];
   disabled?: boolean;
+  onMoveJobToColumn?: (
+    jobId: string,
+    targetColumnId: string
+  ) => Promise<boolean>;
+  onUpdateJobLocal?: (
+    jobId: string,
+    fields: Partial<JobApplication>
+  ) => () => void;
+  onDeleteJobLocal?: (jobId: string) => () => void;
 }) {
   const {
     attributes,
@@ -600,12 +678,47 @@ function SortableJobCard({
     opacity: isDragging ? 0.5 : 1,
   };
   return (
-    <div ref={setNodeRef} style={style}>
+    <div
+      ref={setNodeRef}
+      style={style}
+      className="[content-visibility:auto]"
+    >
       <JobApplicationCard
         job={job}
         columns={columns}
         dragHandleProps={disabled ? undefined : { ...attributes, ...listeners }}
+        onMoveJobToColumn={onMoveJobToColumn}
+        onUpdateJobLocal={onUpdateJobLocal}
+        onDeleteJobLocal={onDeleteJobLocal}
       />
+    </div>
+  );
+}
+
+const SortableJobCard = memo(SortableJobCardInner);
+
+/** Lightweight static card used only as the drag overlay. */
+function StaticJobCard({ job }: { job: JobApplication }) {
+  return (
+    <div className="rounded-xl border border-border/70 bg-card p-3.5 shadow-lg shadow-slate-900/10">
+      <div className="flex items-center gap-2.5">
+        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-xs font-bold uppercase text-primary">
+          {job.company?.[0] || "?"}
+        </span>
+        <div className="min-w-0">
+          <p className="break-words text-sm font-semibold leading-tight text-foreground">
+            {job.position}
+          </p>
+          <p className="truncate text-xs font-medium text-muted-foreground">
+            {job.company}
+          </p>
+        </div>
+      </div>
+      {(job.location || job.salary) && (
+        <p className="mt-2 truncate text-[11px] font-medium text-muted-foreground">
+          {[job.location, job.salary].filter(Boolean).join(" · ")}
+        </p>
+      )}
     </div>
   );
 }
@@ -613,34 +726,50 @@ function SortableJobCard({
 export default function KanbanBoard({ board, userName }: KanbanBoardProps) {
   const [activeId, setActiveId] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
-  const { columns, error, clearError, moveJob } = useBoard(board);
+  const deferredSearchQuery = useDeferredValue(searchQuery);
+  const {
+    columns,
+    error,
+    clearError,
+    moveJob,
+    updateJobLocal,
+    deleteJobLocal,
+    insertJobLocal,
+    renameColumnLocal,
+    clearColumnLocal,
+    deleteColumnLocal,
+  } = useBoard(board);
   const { toast } = useToast();
 
-  const sortedColumns = [...columns].sort((a, b) => a.order - b.order);
-  const isFiltering = searchQuery.trim().length > 0;
-
-  const totalJobs = columns.reduce(
-    (sum, column) => sum + (column.jobApplications?.length ?? 0),
-    0
+  const sortedColumns = useMemo(
+    () => [...columns].sort((a, b) => a.order - b.order),
+    [columns]
   );
+  const isFiltering = deferredSearchQuery.trim().length > 0;
 
-  const countInColumnsMatching = (pattern: RegExp) =>
-    columns
-      .filter((column) => pattern.test(column.name))
-      .reduce(
-        (sum, column) => sum + (column.jobApplications?.length ?? 0),
-        0
-      );
+  const { totalJobs, stats } = useMemo(() => {
+    const total = columns.reduce(
+      (sum, column) => sum + (column.jobApplications?.length ?? 0),
+      0
+    );
+    const countMatching = (pattern: RegExp) =>
+      columns
+        .filter((column) => pattern.test(column.name))
+        .reduce(
+          (sum, column) => sum + (column.jobApplications?.length ?? 0),
+          0
+        );
+    const interviews = countMatching(/interview/i);
+    const offers = countMatching(/offer/i);
+    const rejected = countMatching(/reject/i);
+    const inProgress = Math.max(0, total - offers - rejected);
 
-  const interviews = countInColumnsMatching(/interview/i);
-  const offers = countInColumnsMatching(/offer/i);
-  const rejected = countInColumnsMatching(/reject/i);
-  const inProgress = Math.max(0, totalJobs - offers - rejected);
-
-  const stats = [
+    return {
+      totalJobs: total,
+      stats: [
     {
       label: "Total applications",
-      value: totalJobs,
+      value: total,
       helper: "Across all stages",
       icon: Briefcase,
       tone: "bg-primary/10 text-primary",
@@ -665,8 +794,23 @@ export default function KanbanBoard({ board, userName }: KanbanBoardProps) {
       helper: "Offers received",
       icon: Award,
       tone: "bg-amber-100 text-amber-600",
+        },
+      ],
+    };
+  }, [columns]);
+
+  const moveJobToColumnEnd = useCallback(
+    async (jobApplicationId: string, targetColumnId: string) => {
+      const target = columns.find(
+        (column) => column._id === targetColumnId
+      );
+      const count = (target?.jobApplications ?? []).filter(
+        (job) => job._id !== jobApplicationId
+      ).length;
+      return moveJob(jobApplicationId, targetColumnId, count);
     },
-  ];
+    [columns, moveJob]
+  );
 
   const sensors = useSensors(
     useSensor(MouseSensor, {
@@ -855,6 +999,7 @@ export default function KanbanBoard({ board, userName }: KanbanBoardProps) {
               boardId={board._id}
               columns={sortedColumns}
               variant="header"
+              onJobCreated={insertJobLocal}
             />
           </div>
         </div>
@@ -907,14 +1052,18 @@ export default function KanbanBoard({ board, userName }: KanbanBoardProps) {
         )}
 
         {totalJobs === 0 ? (
-          <EmptyBoardState boardId={board._id} columns={sortedColumns} />
+          <EmptyBoardState
+            boardId={board._id}
+            columns={sortedColumns}
+            onJobCreated={insertJobLocal}
+          />
         ) : (
           <>
             <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
               <p>Drag cards between columns to update status.</p>
               {isFiltering && (
                 <p>
-                  Showing results for &ldquo;{searchQuery.trim()}&rdquo; — clear
+                  Showing results for &ldquo;{deferredSearchQuery.trim()}&rdquo; — clear
                   search to drag cards.
                 </p>
               )}
@@ -926,19 +1075,27 @@ export default function KanbanBoard({ board, userName }: KanbanBoardProps) {
               tabIndex={0}
               className="-mx-4 overflow-x-auto overscroll-x-contain px-4 pb-3 custom-scrollbar focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary sm:-mx-1 sm:px-1"
             >
-              <div className="grid grid-flow-col auto-cols-[minmax(17rem,1fr)] items-start gap-3 sm:gap-4">
+              <ul className="grid grid-flow-col auto-cols-[minmax(17rem,1fr)] items-start gap-3 sm:gap-4">
                 {sortedColumns.map((col) => (
-                  <DroppableColumn
-                    key={col._id}
-                    column={col}
-                    columnCount={sortedColumns.length}
-                    boardId={board._id}
-                    sortedColumns={sortedColumns}
-                    searchQuery={searchQuery}
-                    isFiltering={isFiltering}
-                  />
+                  <li key={col._id} className="min-w-0">
+                    <MemoDroppableColumn
+                      column={col}
+                      columnCount={sortedColumns.length}
+                      boardId={board._id}
+                      sortedColumns={sortedColumns}
+                      searchQuery={deferredSearchQuery}
+                      isFiltering={isFiltering}
+                      onMoveJobToColumn={moveJobToColumnEnd}
+                      onUpdateJobLocal={updateJobLocal}
+                      onDeleteJobLocal={deleteJobLocal}
+                      onJobCreated={insertJobLocal}
+                      onRenameColumnLocal={renameColumnLocal}
+                      onClearColumnLocal={clearColumnLocal}
+                      onDeleteColumnLocal={deleteColumnLocal}
+                    />
+                  </li>
                 ))}
-              </div>
+              </ul>
             </div>
           </>
         )}
@@ -946,8 +1103,8 @@ export default function KanbanBoard({ board, userName }: KanbanBoardProps) {
 
       <DragOverlay>
         {activeJob ? (
-          <div className="w-[260px] opacity-60">
-            <JobApplicationCard job={activeJob} columns={sortedColumns} />
+          <div className="w-[260px] opacity-70">
+            <StaticJobCard job={activeJob} />
           </div>
         ) : null}
       </DragOverlay>

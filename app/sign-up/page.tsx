@@ -7,7 +7,6 @@ import {
   CardDescription,
   CardFooter,
   CardHeader,
-  CardTitle,
 } from "@/components/ui/card";
 import { signUp } from "@/lib/auth/auth-client";
 import { Input } from "@/components/ui/input";
@@ -54,13 +53,17 @@ export default function SignUp() {
   }
 
   return (
-    <div className="flex min-h-[calc(100dvh-4rem)] items-center justify-center p-4 bg-white">
+    <main
+      id="main-content"
+      tabIndex={-1}
+      className="flex min-h-[calc(100dvh-4rem)] items-center justify-center p-4 bg-white focus:outline-none"
+    >
       <Card className="w-full max-w-md border-gray-200 bg-white shadow-lg rounded-xl">
         <CardHeader className="space-y-2 text-center pb-4">
           <AppLogo className="mx-auto mb-2 h-12 w-12 drop-shadow-sm" />
-          <CardTitle className="text-2xl font-bold tracking-tight text-black">
+          <h1 className="text-2xl font-bold tracking-tight text-black">
             Sign Up
-          </CardTitle>
+          </h1>
           <CardDescription className="text-gray-600 text-sm">
             Create an account to start tracking your job applications
           </CardDescription>
@@ -126,6 +129,9 @@ export default function SignUp() {
               <Label htmlFor="password" className="text-xs font-semibold text-foreground">
                 Password
               </Label>
+              <p id="password-hint" className="text-xs text-muted-foreground">
+                At least 8 characters.
+              </p>
               <div className="relative">
                 <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                 <Input
@@ -133,6 +139,7 @@ export default function SignUp() {
                   name="password"
                   type={showPassword ? "text" : "password"}
                   autoComplete="new-password"
+                  aria-describedby="password-hint"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   required
@@ -182,6 +189,6 @@ export default function SignUp() {
           </CardFooter>
         </form>
       </Card>
-    </div>
+    </main>
   );
 }

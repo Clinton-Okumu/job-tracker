@@ -12,7 +12,7 @@ export default async function proxy(request: NextRequest) {
     return NextResponse.redirect(new URL("/sign-in", request.url));
   }
 
-  if (isAuthPage) {
+  if (isAuthPage && getSessionCookie(request)) {
     try {
       const { getSession } = await import("./lib/auth/auth");
       const session = await getSession();

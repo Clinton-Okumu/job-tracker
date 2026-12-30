@@ -14,7 +14,7 @@ export default function AppLogo({
       aria-label={title}
       className={cn("shrink-0", className)}
     >
-      <rect width="48" height="48" rx="12" fill="#f76382" />
+      <rect width="48" height="48" rx="12" fill="#d63355" />
       <g
         fill="none"
         stroke="#ffffff"

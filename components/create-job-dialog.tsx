@@ -16,6 +16,7 @@ import { Input } from "./ui/input";
 import { Textarea } from "./ui/textarea";
 import React, { useState } from "react";
 import { createJobApplication } from "@/lib/actions/job-applications";
+import type { JobApplication } from "@/lib/models/models.types";
 import { cn } from "@/lib/utils";
 import { useToast } from "./ui/toast";
 
@@ -24,6 +25,7 @@ interface CreateJobApplicationDialogProps {
   columnId?: string;
   columns?: Array<{ _id: string; name: string }>;
   variant?: "column" | "header";
+  onJobCreated?: (job: JobApplication) => void;
 }
 
 const INITIAL_FORM_DATA = {
@@ -33,6 +35,7 @@ const INITIAL_FORM_DATA = {
   notes: "",
   salary: "",
   jobUrl: "",
+  appliedDate: "",
   tags: "",
   description: "",
 };
@@ -50,6 +53,7 @@ export default function CreateJobApplicationDialog({
   columnId,
   columns,
   variant = "column",
+  onJobCreated,
 }: CreateJobApplicationDialogProps) {
   const [open, setOpen] = useState<boolean>(false);
   const [loading, setLoading] = useState<boolean>(false);
@@ -105,6 +109,9 @@ export default function CreateJobApplicationDialog({
       });
 
       if (!result.error) {
+        if ("data" in result && result.data && onJobCreated) {
+          onJobCreated(result.data as JobApplication);
+        }
         toast(
           `Added ${formData.position || "application"}${
             selectedColumnName ? ` to ${selectedColumnName}` : ""
@@ -289,28 +296,48 @@ export default function CreateJobApplicationDialog({
             </div>
           </div>
 
-          <div className="space-y-1.5">
-            <Label htmlFor="jobUrl-create" className="text-xs font-semibold">
-              Job URL{" "}
-              <span className="font-normal text-muted-foreground">
-                (optional)
-              </span>
-            </Label>
-            <Input
-              id="jobUrl-create"
-              name="jobUrl"
-              type="url"
-              inputMode="url"
-              autoCapitalize="none"
-              autoCorrect="off"
-              spellCheck={false}
-              placeholder="https://..."
-              value={formData.jobUrl}
-              onChange={(e) =>
-                setFormData({ ...formData, jobUrl: e.target.value })
-              }
-              className="rounded-xl h-10"
-            />
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div className="space-y-1.5">
+              <Label htmlFor="appliedDate-create" className="text-xs font-semibold">
+                Applied Date{" "}
+                <span className="font-normal text-muted-foreground">
+                  (optional)
+                </span>
+              </Label>
+              <Input
+                id="appliedDate-create"
+                name="appliedDate"
+                type="date"
+                value={formData.appliedDate}
+                onChange={(e) =>
+                  setFormData({ ...formData, appliedDate: e.target.value })
+                }
+                className="rounded-xl h-11 sm:h-10"
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="jobUrl-create" className="text-xs font-semibold">
+                Job URL{" "}
+                <span className="font-normal text-muted-foreground">
+                  (optional)
+                </span>
+              </Label>
+              <Input
+                id="jobUrl-create"
+                name="jobUrl"
+                type="url"
+                inputMode="url"
+                autoCapitalize="none"
+                autoCorrect="off"
+                spellCheck={false}
+                placeholder="https://..."
+                value={formData.jobUrl}
+                onChange={(e) =>
+                  setFormData({ ...formData, jobUrl: e.target.value })
+                }
+                className="rounded-xl h-11 sm:h-10"
+              />
+            </div>
           </div>
 
           <div className="space-y-1.5">

@@ -62,6 +62,8 @@ export default function ImageTabs() {
                 width={1200}
                 height={800}
                 className="h-auto w-full"
+                sizes="(max-width: 768px) calc(100vw - 2rem), 1024px"
+                decoding="async"
               />
             )}
 
@@ -72,6 +74,8 @@ export default function ImageTabs() {
                 width={1200}
                 height={800}
                 className="h-auto w-full"
+                sizes="(max-width: 768px) calc(100vw - 2rem), 1024px"
+                decoding="async"
               />
             )}
 
@@ -82,6 +86,8 @@ export default function ImageTabs() {
                 width={1200}
                 height={800}
                 className="h-auto w-full"
+                sizes="(max-width: 768px) calc(100vw - 2rem), 1024px"
+                decoding="async"
               />
             )}
           </div>

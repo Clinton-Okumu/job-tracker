@@ -1,4 +1,4 @@
-import { NextResponse } from "next/server";
+import { NextResponse, after } from "next/server";
 import { revalidateTag } from "next/cache";
 import { getSession } from "@/lib/auth/auth";
 import { boardTag } from "@/lib/cache-tags";
@@ -109,19 +109,30 @@ export async function POST(request: Request) {
     }
 
     const userMessage = messages[messages.length - 1];
-    let savedSession: { id: string; title: string } | null = null;
-
-    try {
-      savedSession = await appendChatExchange({
+    const persistExchange = () =>
+      appendChatExchange({
         userId: session.user.id,
         chatSessionId,
         userContent: userMessage.content,
         assistantContent: result.reply,
         actions: result.actions.map((action) => action.summary),
+      }).catch((err) => {
+        console.error("Failed to persist chat session:", err);
+        return null;
       });
-    } catch (err) {
-      console.error("Failed to persist chat session:", err);
+
+    if (chatSessionId) {
+      // Existing sessions: persist after the response so saving doesn't add
+      // latency on top of the model calls. The client already knows the id.
+      after(persistExchange);
+      return NextResponse.json({
+        ...result,
+        chatSessionId,
+        chatTitle: null,
+      });
     }
+
+    const savedSession = await persistExchange();
 
     return NextResponse.json({
       ...result,
