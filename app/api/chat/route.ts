@@ -5,6 +5,7 @@ import { boardTag } from "@/lib/cache-tags";
 import {
   isAiConfigured,
   runAssistant,
+  runAssistantStream,
   type AssistantMessage,
 } from "@/lib/ai/assistant";
 import { appendChatExchange } from "@/lib/services/chat-sessions";
@@ -43,6 +44,7 @@ export async function POST(request: Request) {
     selectedJobId?: unknown;
     openCodeSessionId?: unknown;
     chatSessionId?: unknown;
+    stream?: unknown;
   };
 
   if (!Array.isArray(payload.messages)) {
@@ -95,6 +97,100 @@ export async function POST(request: Request) {
     /^[a-f\d]{24}$/i.test(payload.chatSessionId)
       ? payload.chatSessionId
       : undefined;
+
+  if (payload.stream === true) {
+    const encoder = new TextEncoder();
+    const userMessage = messages[messages.length - 1];
+    const chatStream = new ReadableStream<Uint8Array>({
+      async start(controller) {
+        const send = (event: unknown) => {
+          try {
+            controller.enqueue(
+              encoder.encode(`${JSON.stringify(event)}\n`)
+            );
+          } catch {
+            // Client disconnected; nothing to do.
+          }
+        };
+
+        try {
+          let finalResult: {
+            reply: string;
+            actions: Array<{ tool: string; summary: string }>;
+            mutated: boolean;
+          } | null = null;
+
+          for await (const event of runAssistantStream({
+            userId: session.user.id,
+            messages,
+            selectedJobId,
+            sessionId: openCodeSessionId,
+            signal: request.signal,
+          })) {
+            if (event.type === "done") {
+              finalResult = event;
+            } else {
+              send(event);
+            }
+          }
+
+          if (!finalResult) {
+            throw new Error("The AI provider returned an empty response.");
+          }
+
+          if (finalResult.mutated) {
+            revalidateTag(boardTag(session.user.id), { expire: 0 });
+          }
+
+          let savedSession: { id: string; title: string } | null = null;
+          try {
+            savedSession = await appendChatExchange({
+              userId: session.user.id,
+              chatSessionId,
+              userContent: userMessage.content,
+              assistantContent: finalResult.reply,
+              actions: finalResult.actions.map((action) => action.summary),
+            });
+          } catch (err) {
+            console.error("Failed to persist chat session:", err);
+          }
+
+          send({
+            type: "done",
+            reply: finalResult.reply,
+            actions: finalResult.actions,
+            mutated: finalResult.mutated,
+            chatSessionId: savedSession?.id ?? chatSessionId ?? null,
+            chatTitle: savedSession?.title ?? null,
+          });
+        } catch (err) {
+          if (!(err instanceof Error && err.name === "AbortError")) {
+            console.error("AI assistant stream failed:", err);
+            send({
+              type: "error",
+              message:
+                err instanceof Error
+                  ? err.message
+                  : "The AI assistant failed to respond. Please try again.",
+            });
+          }
+        } finally {
+          try {
+            controller.close();
+          } catch {
+            // Already closed.
+          }
+        }
+      },
+    });
+
+    return new Response(chatStream, {
+      headers: {
+        "Content-Type": "application/x-ndjson; charset=utf-8",
+        "Cache-Control": "no-cache, no-transform",
+      },
+    });
+  }
 
   try {
     const result = await runAssistant({

@@ -62,6 +62,8 @@ interface AssistantStateValue {
   sessionsLoading: boolean;
   historyLoading: boolean;
   historyOpen: boolean;
+  streamText: string;
+  toolStatus: string | null;
 }
 
 interface AssistantActionsValue {
@@ -70,6 +72,7 @@ interface AssistantActionsValue {
   sendMessage: (textOverride?: string) => Promise<void>;
   resetConversation: () => void;
   setHistoryOpen: Dispatch<SetStateAction<boolean>>;
+  stopGeneration: () => void;
   refreshSessions: () => Promise<void>;
   selectSession: (id: string) => Promise<void>;
   deleteSession: (id: string) => Promise<void>;
@@ -173,7 +176,10 @@ export function AIAssistantProvider({ children }: { children: ReactNode }) {
   const [sessionsLoading, setSessionsLoading] = useState(false);
   const [historyLoading, setHistoryLoading] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
+  const [streamText, setStreamText] = useState("");
+  const [toolStatus, setToolStatus] = useState<string | null>(null);
   const openCodeSessionIdRef = useRef<string | null>(null);
+  const abortRef = useRef<AbortController | null>(null);
 
   const nextId = useRef(0);
   const inputRef = useRef<HTMLTextAreaElement>(null);
@@ -249,6 +255,10 @@ export function AIAssistantProvider({ children }: { children: ReactNode }) {
     setOpen(false);
   }, []);
 
+  const stopGeneration = useCallback(() => {
+    abortRef.current?.abort();
+  }, []);
+
   useEffect(() => {
     if (open && showWidget) {
       wasOpenRef.current = true;
@@ -279,10 +289,17 @@ export function AIAssistantProvider({ children }: { children: ReactNode }) {
         openCodeSessionIdRef.current ??
         (openCodeSessionIdRef.current = createChatSessionId());
 
+      const controller = new AbortController();
+      abortRef.current = controller;
+
       setMessages(nextMessages);
       setInput("");
+      setStreamText("");
+      setToolStatus(null);
       loadingRef.current = true;
       setLoading(true);
+
+      let streamedText = "";
 
       try {
         const response = await fetch("/api/chat", {
@@ -296,12 +313,13 @@ export function AIAssistantProvider({ children }: { children: ReactNode }) {
             selectedJobId: selectedJobRef.current?.id,
             openCodeSessionId,
             chatSessionId: chatSessionIdRef.current ?? undefined,
+            stream: true,
           }),
+          signal: controller.signal,
         });
 
-        const data = await response.json().catch(() => ({}));
-
         if (!response.ok) {
+          const data = await response.json().catch(() => ({}));
           const errorMessage =
             typeof data.error === "string"
               ? data.error
@@ -317,6 +335,82 @@ export function AIAssistantProvider({ children }: { children: ReactNode }) {
           ]);
           toast(errorMessage, { variant: "error" });
           return;
+        }
+
+        let data: {
+          reply?: unknown;
+          actions?: unknown;
+          mutated?: unknown;
+          chatSessionId?: unknown;
+          chatTitle?: unknown;
+        } | null = null;
+
+        if (response.body) {
+          const reader = response.body.getReader();
+          const decoder = new TextDecoder();
+          let buffer = "";
+          let streamError: string | null = null;
+
+          for (;;) {
+            const { done, value } = await reader.read();
+            if (done) break;
+            buffer += decoder.decode(value, { stream: true });
+            let newlineIndex: number;
+            while ((newlineIndex = buffer.indexOf("\n")) >= 0) {
+              const line = buffer.slice(0, newlineIndex).trim();
+              buffer = buffer.slice(newlineIndex + 1);
+              if (!line) continue;
+              let event: {
+                type?: string;
+                delta?: string;
+                label?: string;
+                message?: string;
+                reply?: unknown;
+                actions?: unknown;
+                mutated?: unknown;
+                chatSessionId?: unknown;
+                chatTitle?: unknown;
+              };
+              try {
+                event = JSON.parse(line);
+              } catch {
+                continue;
+              }
+              if (event.type === "delta" && typeof event.delta === "string") {
+                streamedText += event.delta;
+                setStreamText(streamedText);
+                setToolStatus(null);
+              } else if (event.type === "tool_start") {
+                streamedText = "";
+                setStreamText("");
+                setToolStatus(
+                  typeof event.label === "string" ? event.label : "Working…"
+                );
+              } else if (event.type === "tool_end") {
+                setToolStatus(null);
+              } else if (event.type === "error") {
+                streamError =
+                  typeof event.message === "string"
+                    ? event.message
+                    : "The AI assistant failed to respond. Please try again.";
+              } else if (event.type === "done") {
+                data = event;
+              }
+            }
+          }
+
+          if (streamError) {
+            throw new Error(streamError);
+          }
+        } else {
+          data = await response.json().catch(() => null);
+        }
+
+        setStreamText("");
+        setToolStatus(null);
+
+        if (!data) {
+          throw new Error("The AI provider returned an empty response.");
         }
 
         const reply =
@@ -371,9 +465,28 @@ export function AIAssistantProvider({ children }: { children: ReactNode }) {
           router.refresh();
         }
       } catch (err) {
+        setStreamText("");
+        setToolStatus(null);
+
+        if (err instanceof Error && err.name === "AbortError") {
+          if (streamedText.trim()) {
+            setMessages((prev) => [
+              ...prev,
+              {
+                id: ++nextId.current,
+                role: "assistant",
+                content: streamedText,
+              },
+            ]);
+          }
+          return;
+        }
+
         console.error("AI assistant request failed:", err);
         const errorMessage =
-          "Couldn't reach the assistant. Check your connection and try again.";
+          err instanceof Error
+            ? err.message
+            : "Couldn't reach the assistant. Check your connection and try again.";
         setMessages((prev) => [
           ...prev,
           {
@@ -385,6 +498,11 @@ export function AIAssistantProvider({ children }: { children: ReactNode }) {
         ]);
         toast(errorMessage, { variant: "error" });
       } finally {
+        if (abortRef.current === controller) {
+          abortRef.current = null;
+        }
+        setStreamText("");
+        setToolStatus(null);
         loadingRef.current = false;
         setLoading(false);
       }
@@ -492,6 +610,7 @@ export function AIAssistantProvider({ children }: { children: ReactNode }) {
       sendMessage,
       resetConversation,
       setHistoryOpen,
+      stopGeneration,
       refreshSessions,
       selectSession,
       deleteSession,
@@ -501,6 +620,7 @@ export function AIAssistantProvider({ children }: { children: ReactNode }) {
       closeChat,
       sendMessage,
       resetConversation,
+      stopGeneration,
       refreshSessions,
       selectSession,
       deleteSession,
@@ -522,6 +642,8 @@ export function AIAssistantProvider({ children }: { children: ReactNode }) {
       sessionsLoading,
       historyLoading,
       historyOpen,
+      streamText,
+      toolStatus,
     }),
     [
       open,
@@ -535,6 +657,8 @@ export function AIAssistantProvider({ children }: { children: ReactNode }) {
       sessionsLoading,
       historyLoading,
       historyOpen,
+      streamText,
+      toolStatus,
     ]
   );
 

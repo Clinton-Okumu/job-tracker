@@ -27,6 +27,8 @@ export default function AssistantView({ userName }: { userName?: string }) {
     sendMessage,
     resetConversation,
     quickPrompts,
+    streamText,
+    toolStatus,
   } = useAIAssistant();
 
   const hasConversation = messages.length > 0 || loading;
@@ -244,6 +246,8 @@ export default function AssistantView({ userName }: { userName?: string }) {
               <ChatMessageList
                 messages={messages}
                 loading={loading}
+                streamText={streamText}
+                toolStatus={toolStatus}
                 className="min-h-0 flex-1 px-4 py-5 sm:px-6"
               />
             )}

@@ -1,6 +1,8 @@
 "use client";
 
-import { useEffect, useRef, type Ref } from "react";
+import { memo, useEffect, useRef, type Ref } from "react";
+import ReactMarkdown from "react-markdown";
+import remarkGfm from "remark-gfm";
 import {
   CheckCircle2,
   History,
@@ -11,6 +13,7 @@ import {
   Plus,
   SendHorizontal,
   Sparkles,
+  Square,
   Trash2,
   X,
 } from "lucide-react";
@@ -33,23 +36,136 @@ function formatChatDate(value: string) {
   return CHAT_DATE_FORMATTER.format(date);
 }
 
+/**
+ * Renders assistant Markdown (lists, tables, code, links) as styled elements.
+ * react-markdown builds React elements from the Markdown AST and drops raw
+ * HTML by default, so model output can never inject markup into the page.
+ */
+const MarkdownMessage = memo(function MarkdownMessage({
+  content,
+}: {
+  content: string;
+}) {
+  return (
+    <ReactMarkdown
+      remarkPlugins={[remarkGfm]}
+      components={{
+        p: ({ children }) => (
+          <p className="my-1.5 first:mt-0 last:mb-0">{children}</p>
+        ),
+        h1: ({ children }) => (
+          <h3 className="mb-1 mt-3 text-base font-semibold first:mt-0">
+            {children}
+          </h3>
+        ),
+        h2: ({ children }) => (
+          <h4 className="mb-1 mt-3 text-[15px] font-semibold first:mt-0">
+            {children}
+          </h4>
+        ),
+        h3: ({ children }) => (
+          <h5 className="mb-1 mt-2.5 text-sm font-semibold first:mt-0">
+            {children}
+          </h5>
+        ),
+        h4: ({ children }) => (
+          <h6 className="mb-1 mt-2 text-sm font-semibold first:mt-0">
+            {children}
+          </h6>
+        ),
+        ul: ({ children }) => (
+          <ul className="my-1.5 list-disc space-y-1 pl-5">{children}</ul>
+        ),
+        ol: ({ children }) => (
+          <ol className="my-1.5 list-decimal space-y-1 pl-5">{children}</ol>
+        ),
+        li: ({ children }) => <li className="my-0.5">{children}</li>,
+        a: ({ href, children }) => (
+          <a
+            href={href}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="break-all font-medium underline underline-offset-2 hover:opacity-80"
+          >
+            {children}
+          </a>
+        ),
+        strong: ({ children }) => (
+          <strong className="font-semibold">{children}</strong>
+        ),
+        blockquote: ({ children }) => (
+          <blockquote className="my-2 border-l-2 border-current/30 pl-3 opacity-90">
+            {children}
+          </blockquote>
+        ),
+        code: ({ className, children }) => {
+          const isFenced = Boolean(className) || String(children).includes("\n");
+          if (isFenced) {
+            return <code className={className}>{children}</code>;
+          }
+          return (
+            <code className="rounded-md bg-slate-900/10 px-1.5 py-0.5 font-mono text-[0.85em]">
+              {children}
+            </code>
+          );
+        },
+        pre: ({ children }) => (
+          <pre className="my-2 overflow-x-auto rounded-xl bg-slate-900 p-3 font-mono text-xs leading-relaxed text-slate-100">
+            {children}
+          </pre>
+        ),
+        table: ({ children }) => (
+          <div className="my-2 overflow-x-auto">
+            <table className="w-full border-collapse text-xs">{children}</table>
+          </div>
+        ),
+        th: ({ children }) => (
+          <th className="border border-current/20 px-2 py-1 text-left font-semibold">
+            {children}
+          </th>
+        ),
+        td: ({ children }) => (
+          <td className="border border-current/20 px-2 py-1">{children}</td>
+        ),
+        hr: () => <hr className="my-3 border-current/20" />,
+        img: ({ src, alt }) => (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={src}
+            alt={alt ?? ""}
+            loading="lazy"
+            className="my-2 max-w-full rounded-lg"
+          />
+        ),
+      }}
+    >
+      {content}
+    </ReactMarkdown>
+  );
+});
+
 export function ChatMessageList({
   messages,
   loading,
   className,
+  streamText = "",
+  toolStatus = null,
 }: {
   messages: AssistantChatMessage[];
   loading: boolean;
   className?: string;
+  streamText?: string;
+  toolStatus?: string | null;
 }) {
   const scrollRef = useRef<HTMLDivElement>(null);
+  const stickToBottomRef = useRef(true);
 
   useEffect(() => {
     const el = scrollRef.current;
-    if (el) {
+    if (el && stickToBottomRef.current) {
       el.scrollTop = el.scrollHeight;
     }
-  }, [messages, loading]);
+  }, [messages, loading, streamText, toolStatus]);
 
   return (
     <div
@@ -57,6 +173,11 @@ export function ChatMessageList({
       role="log"
       aria-live="polite"
       aria-label="Conversation"
+      onScroll={(e) => {
+        const el = e.currentTarget;
+        stickToBottomRef.current =
+          el.scrollHeight - el.scrollTop - el.clientHeight < 120;
+      }}
       className={cn(
         "space-y-3 overflow-y-auto overscroll-contain custom-scrollbar",
         className
@@ -72,15 +193,19 @@ export function ChatMessageList({
         >
           <div
             className={cn(
-              "max-w-[88%] whitespace-pre-wrap break-words rounded-2xl px-3.5 py-2.5 text-sm leading-relaxed sm:max-w-[80%]",
+              "max-w-[88%] break-words rounded-2xl px-3.5 py-2.5 text-sm leading-relaxed sm:max-w-[80%]",
               message.role === "user"
-                ? "rounded-br-sm bg-primary text-white shadow-sm shadow-primary/15"
+                ? "whitespace-pre-wrap rounded-br-sm bg-primary text-white shadow-sm shadow-primary/15"
                 : message.isError
                   ? "rounded-bl-sm border border-destructive/25 bg-destructive/10 text-destructive"
                   : "rounded-bl-sm border border-border/70 bg-slate-50 text-foreground"
             )}
           >
-            {message.content}
+            {message.role === "user" ? (
+              message.content
+            ) : (
+              <MarkdownMessage content={message.content} />
+            )}
           </div>
           {message.actions && message.actions.length > 0 && (
             <div className="mt-1.5 flex flex-wrap gap-1.5">
@@ -98,13 +223,37 @@ export function ChatMessageList({
         </div>
       ))}
 
-      {loading && (
-        <div className="flex items-start">
-          <div className="inline-flex items-center gap-2 rounded-2xl rounded-bl-sm border border-border/70 bg-slate-50 px-3.5 py-2.5 text-sm text-muted-foreground">
-            <Loader2 className="h-4 w-4 animate-spin text-primary" />
-            Thinking...
+      {streamText ? (
+        <div className="flex flex-col items-start">
+          <div className="max-w-[88%] break-words rounded-2xl rounded-bl-sm border border-border/70 bg-slate-50 px-3.5 py-2.5 text-sm leading-relaxed text-foreground sm:max-w-[80%]">
+            <MarkdownMessage content={streamText} />
+            <span aria-hidden="true" className="animate-pulse text-primary">
+              ▍
+            </span>
           </div>
         </div>
+      ) : toolStatus && loading ? (
+        <div className="flex items-start">
+          <div className="inline-flex items-center gap-2 rounded-2xl rounded-bl-sm border border-border/70 bg-slate-50 px-3.5 py-2.5 text-sm text-muted-foreground">
+            <Loader2
+              aria-hidden="true"
+              className="h-4 w-4 animate-spin text-primary"
+            />
+            {toolStatus}
+          </div>
+        </div>
+      ) : (
+        loading && (
+          <div className="flex items-start">
+            <div className="inline-flex items-center gap-2 rounded-2xl rounded-bl-sm border border-border/70 bg-slate-50 px-3.5 py-2.5 text-sm text-muted-foreground">
+              <Loader2
+                aria-hidden="true"
+                className="h-4 w-4 animate-spin text-primary"
+              />
+              Thinking...
+            </div>
+          </div>
+        )
       )}
     </div>
   );
@@ -127,6 +276,7 @@ export function ChatComposer({
     selectedJob,
     setSelectedJob,
     sendMessage,
+    stopGeneration,
   } = useAIAssistant();
 
   function handleSubmit(e: React.FormEvent) {
@@ -181,18 +331,26 @@ export function ChatComposer({
             autoFocus={autoFocus}
             className="max-h-28 min-h-10 w-full flex-1 resize-none bg-transparent px-2 py-2 text-base leading-5 text-foreground outline-none placeholder:text-muted-foreground/80 sm:min-h-9 sm:text-sm"
           />
-          <button
-            type="submit"
-            disabled={loading || !input.trim()}
-            aria-label="Send message"
-            className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary text-white shadow-sm shadow-primary/20 transition-colors hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-40 sm:h-9 sm:w-9"
-          >
-            {loading ? (
-              <Loader2 className="h-4 w-4 animate-spin" />
-            ) : (
+          {loading ? (
+            <button
+              type="button"
+              onClick={stopGeneration}
+              aria-label="Stop generating"
+              title="Stop generating"
+              className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary text-white shadow-sm shadow-primary/20 transition-colors hover:bg-primary/90 sm:h-9 sm:w-9"
+            >
+              <Square className="h-4 w-4 fill-current" />
+            </button>
+          ) : (
+            <button
+              type="submit"
+              disabled={!input.trim()}
+              aria-label="Send message"
+              className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary text-white shadow-sm shadow-primary/20 transition-colors hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-40 sm:h-9 sm:w-9"
+            >
               <SendHorizontal className="h-4 w-4" />
-            )}
-          </button>
+            </button>
+          )}
         </div>
       </form>
     </div>
@@ -293,6 +451,8 @@ export function AiAssistantPanelBody() {
     quickPrompts,
     sendMessage,
     loading,
+    streamText,
+    toolStatus,
   } = useAIAssistant();
 
   return (
@@ -397,6 +557,8 @@ export function AiAssistantPanelBody() {
                   <ChatMessageList
                     messages={messages}
                     loading={loading}
+                    streamText={streamText}
+                    toolStatus={toolStatus}
                     className="min-h-0 flex-1 px-3.5 py-4"
                   />
                 )}
