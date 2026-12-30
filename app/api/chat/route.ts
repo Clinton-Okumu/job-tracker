@@ -7,6 +7,7 @@ import {
   runAssistant,
   type AssistantMessage,
 } from "@/lib/ai/assistant";
+import { appendChatExchange } from "@/lib/services/chat-sessions";
 
 export const maxDuration = 60;
 
@@ -40,7 +41,8 @@ export async function POST(request: Request) {
   const payload = body as {
     messages?: unknown;
     selectedJobId?: unknown;
-    sessionId?: unknown;
+    openCodeSessionId?: unknown;
+    chatSessionId?: unknown;
   };
 
   if (!Array.isArray(payload.messages)) {
@@ -82,10 +84,16 @@ export async function POST(request: Request) {
       ? payload.selectedJobId
       : undefined;
 
-  const sessionId =
-    typeof payload.sessionId === "string" &&
-    /^[a-zA-Z0-9_-]{8,64}$/.test(payload.sessionId)
-      ? payload.sessionId
+  const openCodeSessionId =
+    typeof payload.openCodeSessionId === "string" &&
+    /^[a-zA-Z0-9_-]{8,64}$/.test(payload.openCodeSessionId)
+      ? payload.openCodeSessionId
+      : undefined;
+
+  const chatSessionId =
+    typeof payload.chatSessionId === "string" &&
+    /^[a-f\d]{24}$/i.test(payload.chatSessionId)
+      ? payload.chatSessionId
       : undefined;
 
   try {
@@ -93,14 +101,33 @@ export async function POST(request: Request) {
       userId: session.user.id,
       messages,
       selectedJobId,
-      sessionId,
+      sessionId: openCodeSessionId,
     });
 
     if (result.mutated) {
       revalidateTag(boardTag(session.user.id), { expire: 0 });
     }
 
-    return NextResponse.json(result);
+    const userMessage = messages[messages.length - 1];
+    let savedSession: { id: string; title: string } | null = null;
+
+    try {
+      savedSession = await appendChatExchange({
+        userId: session.user.id,
+        chatSessionId,
+        userContent: userMessage.content,
+        assistantContent: result.reply,
+        actions: result.actions.map((action) => action.summary),
+      });
+    } catch (err) {
+      console.error("Failed to persist chat session:", err);
+    }
+
+    return NextResponse.json({
+      ...result,
+      chatSessionId: savedSession?.id ?? null,
+      chatTitle: savedSession?.title ?? null,
+    });
   } catch (err) {
     console.error("AI assistant request failed:", err);
     const message =

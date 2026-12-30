@@ -13,6 +13,7 @@ import {
 import { Button } from "./ui/button";
 import {
   ChatComposer,
+  ChatHistoryList,
   ChatMessageList,
   useAIAssistant,
 } from "./ai-assistant";
@@ -83,6 +84,8 @@ export default function AssistantView({ userName }: { userName?: string }) {
         <div className="grid gap-5 lg:grid-cols-[17rem_minmax(0,1fr)]">
           {/* Sidebar */}
           <aside className="order-2 space-y-4 lg:order-1">
+            <ChatHistoryList className="max-h-[22rem] rounded-2xl border border-border/70 bg-white p-4 shadow-xs" />
+
             {selectedJob && (
               <div className="rounded-2xl border border-primary/20 bg-primary/5 p-4 shadow-xs">
                 <div className="flex items-start justify-between gap-2">
