@@ -166,7 +166,7 @@ function EmptyBoardState({
   columns: Column[];
 }) {
   return (
-    <div className="rounded-2xl border border-dashed border-border/80 bg-white/80 px-4 py-10 text-center shadow-xs sm:px-6 sm:py-14">
+    <div className="flex min-h-[420px] flex-1 flex-col items-center justify-center rounded-2xl border border-dashed border-border/80 bg-white/80 px-4 py-10 text-center shadow-lg shadow-slate-900/5 sm:px-6 sm:py-14">
       <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-primary/10 text-primary sm:h-14 sm:w-14">
         <Briefcase className="h-7 w-7" aria-hidden="true" />
       </div>
@@ -266,7 +266,7 @@ function DroppableColumn({
     setIsBusy(true);
     try {
       const result = await clearColumn(column._id);
-      if (result.error) {
+      if (!("success" in result)) {
         toast(result.error, { variant: "error" });
       } else {
         toast(
@@ -310,7 +310,7 @@ function DroppableColumn({
   return (
     <>
       <Card
-        className={`w-full min-w-0 gap-0 overflow-hidden rounded-xl border border-border/70 bg-white p-0 shadow-sm ${config.border}`}
+        className={`w-full min-w-0 gap-0 overflow-hidden rounded-xl border border-border/70 bg-white p-0 shadow-md shadow-slate-900/5 ${config.border}`}
       >
         <div
           className={`flex items-center justify-between gap-2 border-b border-border/60 px-3.5 py-3 ${config.header}`}
@@ -321,7 +321,7 @@ function DroppableColumn({
             >
               {config.icon}
             </span>
-            <CardTitle className="truncate text-sm font-semibold text-foreground">
+            <CardTitle className="min-w-0 break-words text-sm font-semibold text-foreground">
               {column.name}
             </CardTitle>
             <span
@@ -435,8 +435,8 @@ function DroppableColumn({
 
       {/* Rename Column Dialog */}
       <Dialog open={renameOpen} onOpenChange={setRenameOpen}>
-        <DialogContent className="max-w-[calc(100vw-1.5rem)] rounded-2xl p-5 sm:max-w-sm sm:p-6">
-          <DialogHeader className="space-y-1">
+        <DialogContent className="max-w-[calc(100%-1.5rem)] rounded-2xl p-5 sm:max-w-sm sm:p-6">
+          <DialogHeader className="space-y-1 pr-10">
             <DialogTitle className="text-lg font-bold">
               Rename Column
             </DialogTitle>
@@ -488,8 +488,8 @@ function DroppableColumn({
 
       {/* Clear Column Dialog */}
       <Dialog open={clearOpen} onOpenChange={setClearOpen}>
-        <DialogContent className="max-w-[calc(100vw-1.5rem)] rounded-2xl p-5 sm:max-w-sm sm:p-6">
-          <DialogHeader className="space-y-1">
+        <DialogContent className="max-w-[calc(100%-1.5rem)] rounded-2xl p-5 sm:max-w-sm sm:p-6">
+          <DialogHeader className="space-y-1 pr-10">
             <DialogTitle className="text-lg font-bold">
               Clear {column.name}?
             </DialogTitle>
@@ -529,8 +529,8 @@ function DroppableColumn({
 
       {/* Delete Column Dialog */}
       <Dialog open={deleteOpen} onOpenChange={setDeleteOpen}>
-        <DialogContent className="max-w-[calc(100vw-1.5rem)] rounded-2xl p-5 sm:max-w-sm sm:p-6">
-          <DialogHeader className="space-y-1">
+        <DialogContent className="max-w-[calc(100%-1.5rem)] rounded-2xl p-5 sm:max-w-sm sm:p-6">
+          <DialogHeader className="space-y-1 pr-10">
             <DialogTitle className="text-lg font-bold">
               Delete {column.name}?
             </DialogTitle>
@@ -807,7 +807,7 @@ export default function KanbanBoard({ board, userName }: KanbanBoardProps) {
       onDragStart={handleDragStart}
       onDragEnd={handleDragEnd}
     >
-      <div className="space-y-6">
+      <div className="flex flex-1 flex-col gap-6">
         {/* Dashboard header */}
         <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
           <div>
@@ -815,7 +815,7 @@ export default function KanbanBoard({ board, userName }: KanbanBoardProps) {
               <span className="h-1.5 w-1.5 rounded-full bg-primary" />
               Job Hunt
             </div>
-            <h1 className="mt-1 text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
+            <h1 className="mt-1 break-words text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
               Welcome back{userName ? `, ${userName}` : ""}
             </h1>
             <p className="mt-1 text-sm text-muted-foreground">
@@ -843,7 +843,7 @@ export default function KanbanBoard({ board, userName }: KanbanBoardProps) {
                     type="button"
                     onClick={() => setSearchQuery("")}
                     aria-label="Clear search"
-                    className="absolute right-2 top-1/2 -translate-y-1/2 rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
+                    className="absolute right-1 top-1/2 inline-flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground"
                   >
                     <X className="h-3.5 w-3.5" />
                   </button>
@@ -866,7 +866,7 @@ export default function KanbanBoard({ board, userName }: KanbanBoardProps) {
             return (
               <div
                 key={stat.label}
-                className="rounded-xl border border-border/70 bg-white/85 p-3 shadow-xs sm:p-4"
+                className="rounded-xl border border-border/70 bg-white/85 p-3 shadow-sm shadow-slate-900/5 sm:p-4"
               >
                 <div className="flex items-start justify-between gap-2">
                   <p className="text-[11px] font-medium text-muted-foreground sm:text-xs">
@@ -920,7 +920,12 @@ export default function KanbanBoard({ board, userName }: KanbanBoardProps) {
               )}
             </div>
 
-            <div className="-mx-4 overflow-x-auto overscroll-x-contain px-4 pb-3 custom-scrollbar sm:-mx-1 sm:px-1">
+            <div
+              role="region"
+              aria-label="Job board columns"
+              tabIndex={0}
+              className="-mx-4 overflow-x-auto overscroll-x-contain px-4 pb-3 custom-scrollbar focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary sm:-mx-1 sm:px-1"
+            >
               <div className="grid grid-flow-col auto-cols-[minmax(17rem,1fr)] items-start gap-3 sm:gap-4">
                 {sortedColumns.map((col) => (
                   <DroppableColumn

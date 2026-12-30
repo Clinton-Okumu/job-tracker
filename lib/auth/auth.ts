@@ -60,7 +60,12 @@ let authPromise: ReturnType<typeof createAuth> | null = null;
 /** Lazily create Better Auth so importing this module never requires a DB. */
 export function getAuth() {
   if (!authPromise) {
-    authPromise = createAuth();
+    authPromise = createAuth().catch((error) => {
+      // Don't cache a failed init (e.g. a transient DNS/DB error), or every
+      // later request will keep rethrowing the same rejection.
+      authPromise = null;
+      throw error;
+    });
   }
 
   return authPromise;

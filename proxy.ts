@@ -1,31 +1,28 @@
 import { NextRequest, NextResponse } from "next/server";
+import { getSessionCookie } from "better-auth/cookies";
 
 export default async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
-  const isSignInPage = pathname.startsWith("/sign-in");
-  const isSignUpPage = pathname.startsWith("/sign-up");
-  const isAuthPage = isSignInPage || isSignUpPage;
+  const isAuthPage =
+    pathname.startsWith("/sign-in") || pathname.startsWith("/sign-up");
   const isProtectedPage =
     pathname.startsWith("/dashboard") || pathname.startsWith("/assistant");
 
-  if (!isAuthPage && !isProtectedPage) {
-    return NextResponse.next();
+  if (isProtectedPage && !getSessionCookie(request)) {
+    return NextResponse.redirect(new URL("/sign-in", request.url));
   }
 
-  try {
-    const { getSession } = await import("./lib/auth/auth");
-    const session = await getSession();
+  if (isAuthPage) {
+    try {
+      const { getSession } = await import("./lib/auth/auth");
+      const session = await getSession();
 
-    if (isAuthPage && session?.user) {
-      return NextResponse.redirect(new URL("/dashboard", request.url));
+      if (session?.user) {
+        return NextResponse.redirect(new URL("/dashboard", request.url));
+      }
+    } catch {
+      // Allow through if auth check fails; pages re-check session
     }
-
-    if (isProtectedPage && !session?.user) {
-      return NextResponse.redirect(new URL("/sign-in", request.url));
-    }
-  } catch {
-    // Allow through if auth check fails in middleware (pages re-check session)
-    return NextResponse.next();
   }
 
   return NextResponse.next();
@@ -33,13 +30,9 @@ export default async function proxy(request: NextRequest) {
 
 export const config = {
   matcher: [
-    /*
-     * Match all request paths except for the ones starting with:
-     * - _next/static (static files)
-     * - _next/image (image optimization files)
-     * - favicon.ico (favicon file)
-     * - public files with extensions (svg, png, jpg, etc.)
-     */
-    "/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)",
+    "/sign-in",
+    "/sign-up",
+    "/dashboard/:path*",
+    "/assistant/:path*",
   ],
 };

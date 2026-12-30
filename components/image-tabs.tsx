@@ -15,8 +15,10 @@ export default function ImageTabs() {
           {/* Tabs */}
           <div className="mb-6 flex flex-wrap justify-center gap-2 sm:mb-8">
             <Button
+              type="button"
+              aria-pressed={activeTab === "organize"}
               onClick={() => setActiveTab("organize")}
-              className={`h-auto rounded-lg px-3 py-2 text-xs font-medium transition-colors sm:px-6 sm:py-3 sm:text-sm ${
+              className={`h-auto min-h-11 rounded-lg px-3 py-2 text-xs font-medium transition-colors sm:min-h-0 sm:px-6 sm:py-3 sm:text-sm ${
                 activeTab === "organize"
                   ? "bg-primary text-white"
                   : "bg-gray-100 text-gray-700 hover:bg-gray-200"
@@ -26,8 +28,10 @@ export default function ImageTabs() {
               Organize Applications
             </Button>
             <Button
+              type="button"
+              aria-pressed={activeTab === "hired"}
               onClick={() => setActiveTab("hired")}
-              className={`h-auto rounded-lg px-3 py-2 text-xs font-medium transition-colors sm:px-6 sm:py-3 sm:text-sm ${
+              className={`h-auto min-h-11 rounded-lg px-3 py-2 text-xs font-medium transition-colors sm:min-h-0 sm:px-6 sm:py-3 sm:text-sm ${
                 activeTab === "hired"
                   ? "bg-primary text-white"
                   : "bg-gray-100 text-gray-700 hover:bg-gray-200"
@@ -37,8 +41,10 @@ export default function ImageTabs() {
               Get Hired
             </Button>
             <Button
+              type="button"
+              aria-pressed={activeTab === "boards"}
               onClick={() => setActiveTab("boards")}
-              className={`h-auto rounded-lg px-3 py-2 text-xs font-medium transition-colors sm:px-6 sm:py-3 sm:text-sm ${
+              className={`h-auto min-h-11 rounded-lg px-3 py-2 text-xs font-medium transition-colors sm:min-h-0 sm:px-6 sm:py-3 sm:text-sm ${
                 activeTab === "boards"
                   ? "bg-primary text-white"
                   : "bg-gray-100 text-gray-700 hover:bg-gray-200"
@@ -52,7 +58,7 @@ export default function ImageTabs() {
             {activeTab === "organize" && (
               <Image
                 src="/hero-images/hero1.png"
-                alt="Organize Applications"
+                alt="Kanban board for organizing job applications"
                 width={1200}
                 height={800}
                 className="h-auto w-full"
@@ -62,7 +68,7 @@ export default function ImageTabs() {
             {activeTab === "hired" && (
               <Image
                 src="/hero-images/hero2.png"
-                alt="Organize Applications"
+                alt="Job application pipeline reaching the offer stage"
                 width={1200}
                 height={800}
                 className="h-auto w-full"
@@ -72,7 +78,7 @@ export default function ImageTabs() {
             {activeTab === "boards" && (
               <Image
                 src="/hero-images/hero3.png"
-                alt="Organize Applications"
+                alt="Custom job tracker boards and columns"
                 width={1200}
                 height={800}
                 className="h-auto w-full"

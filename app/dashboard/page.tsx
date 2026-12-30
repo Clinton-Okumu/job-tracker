@@ -61,8 +61,8 @@ async function DashboardPage() {
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-slate-50 via-white to-white">
-      <div className="mx-auto w-full max-w-[1600px] p-3 sm:p-6 lg:p-8">
+    <div className="min-h-dvh bg-gradient-to-b from-slate-50 via-white to-white">
+      <div className="mx-auto flex min-h-dvh w-full max-w-[1600px] flex-col p-3 sm:p-6 lg:p-8">
         <KanbanBoard board={board} userName={session.user.name} />
       </div>
     </div>

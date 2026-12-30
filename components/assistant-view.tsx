@@ -40,7 +40,7 @@ export default function AssistantView({ userName }: { userName?: string }) {
               <span className="h-1.5 w-1.5 rounded-full bg-primary" />
               Job Hunt
             </div>
-            <h1 className="mt-1 text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
+            <h1 className="mt-1 break-words text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
               AI Assistant
               {userName ? (
                 <span className="ml-2 text-base font-medium text-muted-foreground sm:text-lg">
@@ -60,22 +60,23 @@ export default function AssistantView({ userName }: { userName?: string }) {
                 variant="outline"
                 size="sm"
                 onClick={resetConversation}
-                className="h-9 rounded-xl bg-white"
+                className="h-10 rounded-xl bg-white sm:h-9"
               >
                 <Plus className="h-4 w-4" />
                 New chat
               </Button>
             )}
-            <Link href="/dashboard">
-              <Button
-                variant="outline"
-                size="sm"
-                className="h-9 rounded-xl bg-white"
-              >
+            <Button
+              asChild
+              variant="outline"
+              size="sm"
+              className="h-10 rounded-xl bg-white sm:h-9"
+            >
+              <Link href="/dashboard">
                 <ArrowLeft className="h-4 w-4" />
                 Back to board
-              </Button>
-            </Link>
+              </Link>
+            </Button>
           </div>
         </div>
 
@@ -101,7 +102,7 @@ export default function AssistantView({ userName }: { userName?: string }) {
                     type="button"
                     onClick={() => setSelectedJob(null)}
                     aria-label="Clear selected job"
-                    className="rounded-md p-1 text-muted-foreground transition-colors hover:bg-primary/10 hover:text-primary"
+                    className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-primary/10 hover:text-primary sm:h-7 sm:w-7"
                   >
                     <X className="h-3.5 w-3.5" />
                   </button>
@@ -177,7 +178,7 @@ export default function AssistantView({ userName }: { userName?: string }) {
           </aside>
 
           {/* Main chat panel */}
-          <section className="order-1 flex h-[calc(100dvh-16rem)] min-h-[420px] flex-col overflow-hidden rounded-2xl border border-border/70 bg-white shadow-sm lg:order-2 lg:h-[calc(100dvh-14rem)] lg:min-h-[520px]">
+          <section className="order-1 flex h-[calc(100dvh-15rem)] min-h-[360px] flex-col overflow-hidden rounded-2xl border border-border/70 bg-white shadow-sm sm:h-[calc(100dvh-16rem)] sm:min-h-[420px] lg:order-2 lg:h-[calc(100dvh-14rem)] lg:min-h-[520px]">
             <div className="flex items-center justify-between gap-2 border-b border-border/70 bg-white px-4 py-3 sm:px-5">
               <div className="flex min-w-0 items-center gap-2.5">
                 <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
@@ -201,7 +202,7 @@ export default function AssistantView({ userName }: { userName?: string }) {
             </div>
 
             {!hasConversation ? (
-              <div className="flex min-h-0 flex-1 flex-col items-center justify-center overflow-y-auto bg-gradient-to-b from-rose-50/60 via-white to-white px-5 py-10 text-center custom-scrollbar">
+              <div className="flex min-h-0 flex-1 flex-col items-center justify-center overflow-y-auto overscroll-contain bg-gradient-to-b from-rose-50/60 via-white to-white px-4 py-8 text-center custom-scrollbar sm:px-5 sm:py-10">
                 <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-primary text-white shadow-lg shadow-primary/25">
                   <Sparkles className="h-8 w-8" />
                 </div>

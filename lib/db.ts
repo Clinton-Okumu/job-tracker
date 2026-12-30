@@ -2,6 +2,14 @@ import mongoose from "mongoose";
 
 const MONGODB_URI = process.env.MONGODB_URI;
 
+const TRANSIENT_DNS_ERRORS = new Set([
+  "EREFUSED",
+  "ETIMEOUT",
+  "ESERVFAIL",
+  "ENOTFOUND",
+  "EAI_AGAIN",
+]);
+
 interface MongooseCache {
   conn: typeof mongoose | null;
   promise: Promise<typeof mongoose> | null;
@@ -33,9 +41,23 @@ async function connectDB() {
       bufferCommands: false,
     };
 
-    cached.promise = mongoose.connect(MONGODB_URI, opts).then((mongoose) => {
-      return mongoose;
-    });
+    cached.promise = (async () => {
+      for (let attempt = 1; ; attempt++) {
+        try {
+          return await mongoose.connect(MONGODB_URI, opts);
+        } catch (error) {
+          const code = (error as { code?: string }).code;
+          if (
+            attempt >= 3 ||
+            !code ||
+            !TRANSIENT_DNS_ERRORS.has(code)
+          ) {
+            throw error;
+          }
+          await new Promise((resolve) => setTimeout(resolve, attempt * 250));
+        }
+      }
+    })();
   }
 
   try {

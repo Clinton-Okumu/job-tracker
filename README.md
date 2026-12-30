@@ -312,9 +312,11 @@ Required environment variables:
 - `MONGODB_URI` - MongoDB connection string
 - `BETTER_AUTH_SECRET` - secret used by Better Auth to sign sessions
 - `BETTER_AUTH_URL` - base URL of the app (e.g. `http://localhost:3000`)
-- `DEEPSEEK_API_KEY` - API key for the in-app AI assistant (also accepts `AI_API_KEY` or `OPENCODE_API_KEY`)
-- `DEEPSEEK_MODEL` - optional model id for the AI assistant (default: `deepseek-chat`)
-- `DEEPSEEK_BASE_URL` - optional OpenAI-compatible endpoint (default: `https://api.deepseek.com`)
+- `OPENCODE_API_KEY` - API key for the in-app AI assistant (also accepts `DEEPSEEK_API_KEY` or `AI_API_KEY`)
+- `OPENCODE_MODEL` - model id for the AI assistant (default: `deepseek-chat`; with OpenCode Go use `deepseek-v4.1-flash`)
+- `OPENCODE_BASE_URL` - OpenAI-compatible endpoint (default: `https://api.deepseek.com`; with OpenCode Go use `https://opencode.ai/inference/go/openai/v1`)
+
+If you use a DeepSeek API key directly, set `DEEPSEEK_API_KEY`, `DEEPSEEK_BASE_URL`, and `DEEPSEEK_MODEL` instead.
 
 ## 📖 Project Structure
 
@@ -352,7 +354,15 @@ After completing this tutorial, consider:
 
 The dashboard includes a floating chat assistant that can discuss your board's jobs and move applications between columns. It uses a DeepSeek-compatible chat completions API from the server (`app/api/chat/route.ts`) and only acts on the signed-in user's board.
 
-Set `DEEPSEEK_API_KEY` in `.env` (or `.env.local`) and restart the dev server. If you use an OpenAI-compatible gateway instead of DeepSeek directly, also set `DEEPSEEK_BASE_URL` and `DEEPSEEK_MODEL`.
+Set these in `.env.local` and restart the dev server:
+
+```env
+OPENCODE_API_KEY=your_opencode_go_api_key
+OPENCODE_BASE_URL=https://opencode.ai/inference/go/openai/v1
+OPENCODE_MODEL=deepseek-v4.1-flash
+```
+
+The OpenCode Go key can be created in the OpenCode Console under API keys. The assistant sends a `User-Agent` and a per-conversation `x-opencode-session` header as required by the OpenCode Go gateway. For a direct DeepSeek key, use the `DEEPSEEK_API_KEY`, `DEEPSEEK_BASE_URL`, and `DEEPSEEK_MODEL` variants instead.
 
 ## 📄 License
 

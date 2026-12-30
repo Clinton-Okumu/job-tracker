@@ -16,6 +16,7 @@ import { Input } from "./ui/input";
 import { Textarea } from "./ui/textarea";
 import React, { useState } from "react";
 import { createJobApplication } from "@/lib/actions/job-applications";
+import { cn } from "@/lib/utils";
 import { useToast } from "./ui/toast";
 
 interface CreateJobApplicationDialogProps {
@@ -36,6 +37,14 @@ const INITIAL_FORM_DATA = {
   description: "",
 };
 
+const REQUIRED_FIELD_MESSAGE = "This field needs to be filled.";
+
+interface CreateFormErrors {
+  column?: string;
+  company?: string;
+  position?: string;
+}
+
 export default function CreateJobApplicationDialog({
   boardId,
   columnId,
@@ -45,6 +54,7 @@ export default function CreateJobApplicationDialog({
   const [open, setOpen] = useState<boolean>(false);
   const [loading, setLoading] = useState<boolean>(false);
   const [formData, setFormData] = useState(INITIAL_FORM_DATA);
+  const [errors, setErrors] = useState<CreateFormErrors>({});
   const [selectedColumnId, setSelectedColumnId] = useState(
     columnId ?? columns?.[0]?._id ?? ""
   );
@@ -61,16 +71,31 @@ export default function CreateJobApplicationDialog({
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (!resolvedColumnId) {
-      toast("Please choose a column", { variant: "error" });
+
+    const nextErrors: CreateFormErrors = {};
+    if (!resolvedColumnId) nextErrors.column = REQUIRED_FIELD_MESSAGE;
+    if (!formData.company.trim()) nextErrors.company = REQUIRED_FIELD_MESSAGE;
+    if (!formData.position.trim()) nextErrors.position = REQUIRED_FIELD_MESSAGE;
+
+    if (Object.keys(nextErrors).length > 0) {
+      setErrors(nextErrors);
+      const firstInvalidId = nextErrors.column
+        ? "column-select"
+        : nextErrors.company
+          ? "company-create"
+          : "position-create";
+      document.getElementById(firstInvalidId)?.focus();
       return;
     }
 
+    setErrors({});
     setLoading(true);
 
     try {
       const result = await createJobApplication({
         ...formData,
+        company: formData.company.trim(),
+        position: formData.position.trim(),
         columnId: resolvedColumnId,
         boardId,
         tags: formData.tags
@@ -88,6 +113,7 @@ export default function CreateJobApplicationDialog({
         );
         setFormData(INITIAL_FORM_DATA);
         setSelectedColumnId(columnId ?? columns?.[0]?._id ?? "");
+        setErrors({});
         setOpen(false);
       } else {
         toast(result.error, { variant: "error" });
@@ -101,7 +127,13 @@ export default function CreateJobApplicationDialog({
   }
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog
+      open={open}
+      onOpenChange={(nextOpen) => {
+        setOpen(nextOpen);
+        if (!nextOpen) setErrors({});
+      }}
+    >
       <DialogTrigger asChild>
         {variant === "header" ? (
           <Button className="h-10 w-full gap-2 rounded-xl px-4 font-semibold shadow-md shadow-primary/20 sm:w-auto">
@@ -118,8 +150,8 @@ export default function CreateJobApplicationDialog({
           </Button>
         )}
       </DialogTrigger>
-      <DialogContent className="max-w-[calc(100vw-1.5rem)] rounded-2xl p-4 sm:max-w-xl sm:p-6">
-        <DialogHeader className="space-y-1">
+      <DialogContent className="max-w-[calc(100%-1.5rem)] rounded-2xl p-4 sm:max-w-xl sm:p-6">
+        <DialogHeader className="space-y-1 pr-10">
           <DialogTitle className="text-xl font-bold text-foreground flex items-center gap-2">
             <span>New Job Application</span>
           </DialogTitle>
@@ -128,7 +160,7 @@ export default function CreateJobApplicationDialog({
           </DialogDescription>
         </DialogHeader>
 
-        <form className="space-y-4 pt-2" onSubmit={handleSubmit}>
+        <form className="space-y-4 pt-2" onSubmit={handleSubmit} noValidate>
           {columns && columns.length > 0 && (
             <div className="space-y-1.5">
               <Label htmlFor="column-select" className="text-xs font-semibold">
@@ -136,9 +168,20 @@ export default function CreateJobApplicationDialog({
               </Label>
               <select
                 id="column-select"
+                name="columnId"
                 value={resolvedColumnId}
-                onChange={(e) => setSelectedColumnId(e.target.value)}
-                className="flex h-10 w-full rounded-xl border border-input bg-background px-3 text-sm shadow-xs outline-none transition-colors focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                aria-invalid={Boolean(errors.column)}
+                aria-describedby={errors.column ? "column-create-error" : undefined}
+                onChange={(e) => {
+                  setSelectedColumnId(e.target.value);
+                  if (errors.column) {
+                    setErrors({ ...errors, column: undefined });
+                  }
+                }}
+                className={cn(
+                  "flex h-11 w-full rounded-xl border border-input bg-background px-3 text-base shadow-xs outline-none transition-colors focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 sm:h-10 sm:text-sm",
+                  errors.column && "border-destructive focus-visible:border-destructive"
+                )}
               >
                 {columns.map((column) => (
                   <option key={column._id} value={column._id}>
@@ -146,6 +189,11 @@ export default function CreateJobApplicationDialog({
                   </option>
                 ))}
               </select>
+              {errors.column && (
+                <p id="column-create-error" className="text-xs text-destructive">
+                  {errors.column}
+                </p>
+              )}
             </div>
           )}
 
@@ -156,14 +204,25 @@ export default function CreateJobApplicationDialog({
               </Label>
               <Input
                 id="company-create"
+                name="company"
                 required
+                aria-invalid={Boolean(errors.company)}
+                aria-describedby={errors.company ? "company-create-error" : undefined}
                 placeholder="e.g. Stripe, Google"
                 value={formData.company}
-                onChange={(e) =>
-                  setFormData({ ...formData, company: e.target.value })
-                }
+                onChange={(e) => {
+                  setFormData({ ...formData, company: e.target.value });
+                  if (errors.company) {
+                    setErrors({ ...errors, company: undefined });
+                  }
+                }}
                 className="rounded-xl h-10"
               />
+              {errors.company && (
+                <p id="company-create-error" className="text-xs text-destructive">
+                  {errors.company}
+                </p>
+              )}
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="position-create" className="text-xs font-semibold">
@@ -171,21 +230,35 @@ export default function CreateJobApplicationDialog({
               </Label>
               <Input
                 id="position-create"
+                name="position"
                 required
+                aria-invalid={Boolean(errors.position)}
+                aria-describedby={errors.position ? "position-create-error" : undefined}
                 placeholder="e.g. Frontend Engineer"
                 value={formData.position}
-                onChange={(e) =>
-                  setFormData({ ...formData, position: e.target.value })
-                }
+                onChange={(e) => {
+                  setFormData({ ...formData, position: e.target.value });
+                  if (errors.position) {
+                    setErrors({ ...errors, position: undefined });
+                  }
+                }}
                 className="rounded-xl h-10"
               />
+              {errors.position && (
+                <p id="position-create-error" className="text-xs text-destructive">
+                  {errors.position}
+                </p>
+              )}
             </div>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div className="space-y-1.5">
               <Label htmlFor="location-create" className="text-xs font-semibold">
-                Location
+                Location{" "}
+                <span className="font-normal text-muted-foreground">
+                  (optional)
+                </span>
               </Label>
               <Input
                 id="location-create"
@@ -199,11 +272,14 @@ export default function CreateJobApplicationDialog({
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="salary-create" className="text-xs font-semibold">
-                Salary
+                Salary{" "}
+                <span className="font-normal text-muted-foreground">
+                  (optional)
+                </span>
               </Label>
               <Input
                 id="salary-create"
-                placeholder="e.g. $130k - $160k"
+                placeholder="e.g. Ksh 80k - Ksh 120k"
                 value={formData.salary}
                 onChange={(e) =>
                   setFormData({ ...formData, salary: e.target.value })
@@ -215,11 +291,19 @@ export default function CreateJobApplicationDialog({
 
           <div className="space-y-1.5">
             <Label htmlFor="jobUrl-create" className="text-xs font-semibold">
-              Job URL
+              Job URL{" "}
+              <span className="font-normal text-muted-foreground">
+                (optional)
+              </span>
             </Label>
             <Input
               id="jobUrl-create"
+              name="jobUrl"
               type="url"
+              inputMode="url"
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
               placeholder="https://..."
               value={formData.jobUrl}
               onChange={(e) =>
@@ -231,7 +315,10 @@ export default function CreateJobApplicationDialog({
 
           <div className="space-y-1.5">
             <Label htmlFor="tags-create" className="text-xs font-semibold">
-              Tags (comma-separated)
+              Tags (comma-separated){" "}
+              <span className="font-normal text-muted-foreground">
+                (optional)
+              </span>
             </Label>
             <Input
               id="tags-create"
@@ -246,7 +333,10 @@ export default function CreateJobApplicationDialog({
 
           <div className="space-y-1.5">
             <Label htmlFor="description-create" className="text-xs font-semibold">
-              Description
+              Description{" "}
+              <span className="font-normal text-muted-foreground">
+                (optional)
+              </span>
             </Label>
             <Textarea
               id="description-create"
@@ -262,7 +352,10 @@ export default function CreateJobApplicationDialog({
 
           <div className="space-y-1.5">
             <Label htmlFor="notes-create" className="text-xs font-semibold">
-              Notes
+              Notes{" "}
+              <span className="font-normal text-muted-foreground">
+                (optional)
+              </span>
             </Label>
             <Textarea
               id="notes-create"

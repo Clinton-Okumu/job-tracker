@@ -116,8 +116,47 @@
   * {
     @apply border-border outline-ring/50;
   }
+  html {
+    scroll-padding-bottom: calc(5.5rem + env(safe-area-inset-bottom, 0px));
+  }
   body {
     @apply bg-background text-foreground antialiased selection:bg-primary/20 selection:text-primary;
+    overflow-wrap: break-word;
+  }
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+  p,
+  li {
+    text-wrap: pretty;
+  }
+}
+
+/* Touch devices: keep controls at least 44x44 CSS pixels. */
+@media (pointer: coarse) {
+  :where(
+    button,
+    [data-slot="button"],
+    select,
+    textarea,
+    input:not([type="checkbox"], [type="radio"]),
+    [role="button"],
+    nav a
+  ) {
+    min-block-size: 44px;
+    min-inline-size: 44px;
+  }
+
+  :where(button, [data-slot="button"], [role="button"], nav a) {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  :where([role="menuitem"]) {
+    min-block-size: 44px;
   }
 }
 
@@ -127,9 +166,18 @@
   inset: auto max(1rem, env(safe-area-inset-right))
     calc(5.5rem + env(safe-area-inset-bottom)) auto;
   margin: 0;
-  width: min(24rem, calc(100vw - 2rem));
-  max-width: calc(100vw - 2rem);
-  max-height: min(70vh, 32rem);
+  width: min(
+    24rem,
+    calc(
+      100dvw - 2rem - env(safe-area-inset-left, 0px) -
+        env(safe-area-inset-right, 0px)
+    )
+  );
+  max-width: calc(
+    100dvw - 2rem - env(safe-area-inset-left, 0px) -
+      env(safe-area-inset-right, 0px)
+  );
+  max-height: min(70dvh, 32rem);
   padding: 0;
   border: none;
   background: transparent;

@@ -67,6 +67,13 @@ interface AssistantContextValue {
 
 const AIAssistantContext = createContext<AssistantContextValue | null>(null);
 
+function createChatSessionId() {
+  if (typeof crypto !== "undefined" && "randomUUID" in crypto) {
+    return crypto.randomUUID();
+  }
+  return `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+}
+
 export function useAIAssistant() {
   const context = useContext(AIAssistantContext);
 
@@ -142,7 +149,10 @@ export function ChatMessageList({
       role="log"
       aria-live="polite"
       aria-label="Conversation"
-      className={cn("space-y-3 overflow-y-auto custom-scrollbar", className)}
+      className={cn(
+        "space-y-3 overflow-y-auto overscroll-contain custom-scrollbar",
+        className
+      )}
     >
       {messages.map((message) => (
         <div
@@ -228,14 +238,14 @@ export function ChatComposer({
     <div className={cn("space-y-2 bg-white", className)}>
       {selectedJob && (
         <div className="flex items-center justify-between gap-2 rounded-xl border border-primary/20 bg-primary/5 px-2.5 py-1.5 text-[11px] text-foreground">
-          <span className="truncate">
+          <span className="min-w-0 truncate">
             Asking about: <strong>{selectedJob.label}</strong>
           </span>
           <button
             type="button"
             onClick={() => setSelectedJob(null)}
             aria-label="Clear selected job"
-            className="rounded-md p-0.5 text-muted-foreground transition-colors hover:bg-primary/10 hover:text-primary"
+            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-primary/10 hover:text-primary sm:h-7 sm:w-7"
           >
             <X className="h-3.5 w-3.5" />
           </button>
@@ -260,13 +270,13 @@ export function ChatComposer({
             }
             aria-label="Message Job Tracker AI"
             autoFocus={autoFocus}
-            className="max-h-28 min-h-9 w-full flex-1 resize-none bg-transparent px-2 py-2 text-sm leading-5 text-foreground outline-none placeholder:text-muted-foreground/80"
+            className="max-h-28 min-h-10 w-full flex-1 resize-none bg-transparent px-2 py-2 text-base leading-5 text-foreground outline-none placeholder:text-muted-foreground/80 sm:min-h-9 sm:text-sm"
           />
           <button
             type="submit"
             disabled={loading || !input.trim()}
             aria-label="Send message"
-            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary text-white shadow-sm shadow-primary/20 transition-colors hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-40"
+            className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary text-white shadow-sm shadow-primary/20 transition-colors hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-40 sm:h-9 sm:w-9"
           >
             {loading ? (
               <Loader2 className="h-4 w-4 animate-spin" />
@@ -282,12 +292,12 @@ export function ChatComposer({
 
 export function AIAssistantProvider({ children }: { children: ReactNode }) {
   const [open, setOpen] = useState(false);
-  const [hasOpened, setHasOpened] = useState(false);
   const [messages, setMessages] = useState<AssistantChatMessage[]>([]);
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
   const [selectedJob, setSelectedJob] =
     useState<AssistantSelectedJob | null>(null);
+  const sessionIdRef = useRef<string | null>(null);
 
   const nextId = useRef(0);
   const inputRef = useRef<HTMLTextAreaElement>(null);
@@ -310,7 +320,6 @@ export function AIAssistantProvider({ children }: { children: ReactNode }) {
     if (options?.prompt) {
       setInput(options.prompt);
     }
-    setHasOpened(true);
     setOpen(true);
   }
 
@@ -343,6 +352,8 @@ export function AIAssistantProvider({ children }: { children: ReactNode }) {
       content: text,
     };
     const nextMessages = [...messages, userMessage];
+    const sessionId =
+      sessionIdRef.current ?? (sessionIdRef.current = createChatSessionId());
 
     setMessages(nextMessages);
     setInput("");
@@ -358,6 +369,7 @@ export function AIAssistantProvider({ children }: { children: ReactNode }) {
             content,
           })),
           selectedJobId: selectedJob?.id,
+          sessionId,
         }),
       });
 
@@ -435,6 +447,7 @@ export function AIAssistantProvider({ children }: { children: ReactNode }) {
     setMessages([]);
     setInput("");
     setSelectedJob(null);
+    sessionIdRef.current = null;
     inputRef.current?.focus();
   }
 
@@ -464,7 +477,7 @@ export function AIAssistantProvider({ children }: { children: ReactNode }) {
           id="ai-assistant-panel"
           role="dialog"
           aria-label="Job Tracker AI assistant"
-          className="ai-assistant-panel fixed bottom-[calc(6rem+env(safe-area-inset-bottom))] right-4 z-[60] flex h-[min(38rem,calc(100dvh-8rem))] w-[calc(100vw-2rem)] max-w-[32rem] flex-col overflow-hidden rounded-[28px] border border-border/80 bg-white text-foreground shadow-2xl shadow-black/10 sm:right-6"
+          className="ai-assistant-panel fixed bottom-[calc(6rem+env(safe-area-inset-bottom,0px))] right-[calc(1rem+env(safe-area-inset-right,0px))] z-[60] flex h-[min(38rem,calc(100dvh-8rem))] w-[calc(100dvw-2rem-env(safe-area-inset-left,0px)-env(safe-area-inset-right,0px))] max-w-[32rem] flex-col overflow-hidden rounded-[28px] border border-border/80 bg-white text-foreground shadow-2xl shadow-black/10 sm:right-[calc(1.5rem+env(safe-area-inset-right,0px))]"
           onKeyDown={(e) => {
             if (e.key === "Escape") {
               setOpen(false);
@@ -516,7 +529,7 @@ export function AIAssistantProvider({ children }: { children: ReactNode }) {
           {/* Main area */}
           <div className="flex min-h-0 flex-1 flex-col bg-white">
             {messages.length === 0 && !loading ? (
-              <div className="flex min-h-0 flex-1 flex-col items-center justify-center overflow-y-auto bg-gradient-to-b from-rose-50/50 via-white to-white px-5 py-7 text-center custom-scrollbar">
+              <div className="flex min-h-0 flex-1 flex-col items-center justify-center overflow-y-auto overscroll-contain bg-gradient-to-b from-rose-50/50 via-white to-white px-4 py-6 text-center custom-scrollbar sm:px-5 sm:py-7">
                 <div className="mb-3 inline-flex items-center gap-1.5 rounded-full border border-primary/15 bg-primary/10 px-3 py-1 text-[11px] font-medium text-primary">
                   <Sparkles className="h-3 w-3" />
                   Job Tracker AI
@@ -591,12 +604,7 @@ export function AIAssistantProvider({ children }: { children: ReactNode }) {
           ref={triggerRef}
           type="button"
           onClick={() => {
-            if (!open) {
-              setHasOpened(true);
-              setOpen(true);
-            } else {
-              setOpen(false);
-            }
+            setOpen(!open);
           }}
           aria-label={open ? "Close AI assistant" : "Open AI assistant"}
           aria-expanded={open}
@@ -607,11 +615,6 @@ export function AIAssistantProvider({ children }: { children: ReactNode }) {
             <ChevronDown className="h-6 w-6" />
           ) : (
             <MessageCircle className="h-6 w-6" />
-          )}
-          {!hasOpened && (
-            <span className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-slate-950 px-1 text-[11px] font-bold leading-none text-white shadow ring-2 ring-white">
-              1
-            </span>
           )}
         </button>
       )}

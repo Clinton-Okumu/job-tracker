@@ -51,6 +51,8 @@ interface JobApplicationCardProps {
   dragHandleProps?: React.HTMLAttributes<HTMLElement>;
 }
 
+const REQUIRED_FIELD_MESSAGE = "This field needs to be filled.";
+
 // Generate consistent soft avatar color from company name
 function getCompanyColor(name: string) {
   const colors = [
@@ -80,7 +82,7 @@ function DetailBlock({
   children: React.ReactNode;
 }) {
   return (
-    <div className="flex items-start gap-2.5 rounded-xl border border-border/70 bg-white px-3 py-2.5">
+    <div className="flex items-start gap-2.5 rounded-xl border border-border/70 bg-white px-3 py-2.5 shadow-xs shadow-slate-900/5">
       <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
         {icon}
       </span>
@@ -106,6 +108,10 @@ export default function JobApplicationCard({
   const [isDeleting, setIsDeleting] = useState(false);
   const { toast } = useToast();
   const { openChat } = useAIAssistant();
+  const [errors, setErrors] = useState<{
+    company?: string;
+    position?: string;
+  }>({});
   const [formData, setFormData] = useState({
     company: job.company,
     position: job.position,
@@ -120,9 +126,25 @@ export default function JobApplicationCard({
 
   async function handleUpdate(e: React.FormEvent) {
     e.preventDefault();
+
+    const nextErrors: { company?: string; position?: string } = {};
+    if (!formData.company.trim()) nextErrors.company = REQUIRED_FIELD_MESSAGE;
+    if (!formData.position.trim()) nextErrors.position = REQUIRED_FIELD_MESSAGE;
+
+    if (Object.keys(nextErrors).length > 0) {
+      setErrors(nextErrors);
+      document
+        .getElementById(nextErrors.company ? "company" : "position")
+        ?.focus();
+      return;
+    }
+
+    setErrors({});
     try {
       const result = await updateJobApplication(job._id, {
         ...formData,
+        company: formData.company.trim(),
+        position: formData.position.trim(),
         tags: formData.tags
           .split(",")
           .map((tag) => tag.trim())
@@ -130,6 +152,7 @@ export default function JobApplicationCard({
       });
 
       if (!result.error) {
+        setErrors({});
         setIsEditing(false);
         toast("Application updated", { variant: "success" });
       } else {
@@ -191,7 +214,7 @@ export default function JobApplicationCard({
   return (
     <>
       <Card
-        className="group relative cursor-grab active:cursor-grabbing rounded-xl border border-border/70 bg-card p-0 shadow-xs transition-all duration-200 hover:border-primary/40 hover:shadow-md hover:-translate-y-0.5 overflow-hidden"
+        className="group relative cursor-grab active:cursor-grabbing rounded-xl border border-border/70 bg-card p-0 shadow-sm shadow-slate-900/5 transition-all duration-200 hover:border-primary/40 hover:shadow-lg hover:shadow-slate-900/10 hover:-translate-y-0.5 overflow-hidden"
         {...dragHandleProps}
       >
         <CardContent className="p-3.5 space-y-2.5">
@@ -204,7 +227,7 @@ export default function JobApplicationCard({
                 {job.company?.[0] || <Building2 className="h-4 w-4" />}
               </div>
               <div className="min-w-0">
-                <h3 className="font-semibold text-sm text-foreground truncate leading-tight group-hover:text-primary transition-colors">
+                <h3 className="break-words font-semibold text-sm text-foreground leading-tight group-hover:text-primary transition-colors">
                   {job.position}
                 </h3>
                 <p className="text-xs font-medium text-muted-foreground truncate">
@@ -299,7 +322,7 @@ export default function JobApplicationCard({
 
           {/* Description preview */}
           {job.description && (
-            <p className="text-xs text-muted-foreground line-clamp-2 leading-relaxed bg-muted/30 p-2 rounded-lg">
+            <p className="break-words text-xs text-muted-foreground line-clamp-2 leading-relaxed bg-muted/30 p-2 rounded-lg">
               {job.description}
             </p>
           )}
@@ -340,9 +363,9 @@ export default function JobApplicationCard({
 
       {/* View Job Details Modal */}
       <Dialog open={isViewing} onOpenChange={setIsViewing}>
-        <DialogContent className="max-h-[90dvh] max-w-[calc(100vw-1.5rem)] overflow-y-auto rounded-2xl p-4 custom-scrollbar sm:max-w-xl sm:p-6">
+        <DialogContent className="max-h-[calc(100dvh-2rem)] max-w-[calc(100%-1.5rem)] overflow-y-auto rounded-2xl p-4 custom-scrollbar sm:max-w-xl sm:p-6">
           <DialogHeader className="space-y-3 text-left">
-            <div className="flex items-start gap-3 pr-8">
+            <div className="flex items-start gap-3 pr-12">
               <div
                 className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border font-bold text-sm uppercase tracking-wider ${avatarColor}`}
               >
@@ -395,7 +418,7 @@ export default function JobApplicationCard({
                       href={job.jobUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="text-primary underline-offset-2 hover:underline"
+                      className="break-all text-primary underline-offset-2 hover:underline"
                     >
                       {job.jobUrl}
                     </a>
@@ -423,22 +446,22 @@ export default function JobApplicationCard({
               </div>
             )}
 
-            <div className="rounded-xl border border-border/70 bg-slate-50/60 p-3">
+            <div className="rounded-xl border border-border/70 bg-slate-50/60 p-3 shadow-xs shadow-slate-900/5">
               <p className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
                 <FileText className="h-3.5 w-3.5 text-muted-foreground" />
                 Description
               </p>
-              <p className="mt-1.5 whitespace-pre-wrap text-sm leading-relaxed text-muted-foreground">
+              <p className="mt-1.5 whitespace-pre-wrap break-words text-sm leading-relaxed text-muted-foreground">
                 {job.description || "No description added yet."}
               </p>
             </div>
 
-            <div className="rounded-xl border border-border/70 bg-slate-50/60 p-3">
+            <div className="rounded-xl border border-border/70 bg-slate-50/60 p-3 shadow-xs shadow-slate-900/5">
               <p className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
                 <FileText className="h-3.5 w-3.5 text-muted-foreground" />
                 Notes
               </p>
-              <p className="mt-1.5 whitespace-pre-wrap text-sm leading-relaxed text-muted-foreground">
+              <p className="mt-1.5 whitespace-pre-wrap break-words text-sm leading-relaxed text-muted-foreground">
                 {job.notes || "No notes added yet."}
               </p>
             </div>
@@ -474,6 +497,7 @@ export default function JobApplicationCard({
                 type="button"
                 onClick={() => {
                   setIsViewing(false);
+                  setErrors({});
                   setIsEditing(true);
                 }}
                 className="rounded-xl shadow-md shadow-primary/20"
@@ -488,8 +512,8 @@ export default function JobApplicationCard({
 
       {/* Edit Job Modal */}
       <Dialog open={isEditing} onOpenChange={setIsEditing}>
-        <DialogContent className="max-w-[calc(100vw-1.5rem)] rounded-2xl p-4 sm:max-w-xl sm:p-6">
-          <DialogHeader className="space-y-1">
+        <DialogContent className="max-w-[calc(100%-1.5rem)] rounded-2xl p-4 sm:max-w-xl sm:p-6">
+          <DialogHeader className="space-y-1 pr-12">
             <DialogTitle className="text-xl font-bold text-foreground">
               Edit Job Application
             </DialogTitle>
@@ -498,7 +522,7 @@ export default function JobApplicationCard({
             </DialogDescription>
           </DialogHeader>
 
-          <form className="space-y-4 pt-2" onSubmit={handleUpdate}>
+          <form className="space-y-4 pt-2" onSubmit={handleUpdate} noValidate>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div className="space-y-1.5">
                 <Label htmlFor="company" className="text-xs font-semibold">
@@ -506,13 +530,24 @@ export default function JobApplicationCard({
                 </Label>
                 <Input
                   id="company"
+                  name="company"
                   required
+                  aria-invalid={Boolean(errors.company)}
+                  aria-describedby={errors.company ? "company-edit-error" : undefined}
                   value={formData.company}
-                  onChange={(e) =>
-                    setFormData({ ...formData, company: e.target.value })
-                  }
+                  onChange={(e) => {
+                    setFormData({ ...formData, company: e.target.value });
+                    if (errors.company) {
+                      setErrors({ ...errors, company: undefined });
+                    }
+                  }}
                   className="rounded-xl h-10"
                 />
+                {errors.company && (
+                  <p id="company-edit-error" className="text-xs text-destructive">
+                    {errors.company}
+                  </p>
+                )}
               </div>
               <div className="space-y-1.5">
                 <Label htmlFor="position" className="text-xs font-semibold">
@@ -520,20 +555,36 @@ export default function JobApplicationCard({
                 </Label>
                 <Input
                   id="position"
+                  name="position"
                   required
-                  value={formData.position}
-                  onChange={(e) =>
-                    setFormData({ ...formData, position: e.target.value })
+                  aria-invalid={Boolean(errors.position)}
+                  aria-describedby={
+                    errors.position ? "position-edit-error" : undefined
                   }
+                  value={formData.position}
+                  onChange={(e) => {
+                    setFormData({ ...formData, position: e.target.value });
+                    if (errors.position) {
+                      setErrors({ ...errors, position: undefined });
+                    }
+                  }}
                   className="rounded-xl h-10"
                 />
+                {errors.position && (
+                  <p id="position-edit-error" className="text-xs text-destructive">
+                    {errors.position}
+                  </p>
+                )}
               </div>
             </div>
 
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div className="space-y-1.5">
                 <Label htmlFor="location" className="text-xs font-semibold">
-                  Location
+                  Location{" "}
+                  <span className="font-normal text-muted-foreground">
+                    (optional)
+                  </span>
                 </Label>
                 <Input
                   id="location"
@@ -547,11 +598,14 @@ export default function JobApplicationCard({
               </div>
               <div className="space-y-1.5">
                 <Label htmlFor="salary" className="text-xs font-semibold">
-                  Salary Range
+                  Salary Range{" "}
+                  <span className="font-normal text-muted-foreground">
+                    (optional)
+                  </span>
                 </Label>
                 <Input
                   id="salary"
-                  placeholder="e.g. $120k - $140k"
+                  placeholder="e.g. Ksh 80k - Ksh 120k"
                   value={formData.salary}
                   onChange={(e) =>
                     setFormData({ ...formData, salary: e.target.value })
@@ -563,11 +617,19 @@ export default function JobApplicationCard({
 
             <div className="space-y-1.5">
               <Label htmlFor="jobUrl" className="text-xs font-semibold">
-                Job Posting URL
+                Job Posting URL{" "}
+                <span className="font-normal text-muted-foreground">
+                  (optional)
+                </span>
               </Label>
               <Input
                 id="jobUrl"
+                name="jobUrl"
                 type="url"
+                inputMode="url"
+                autoCapitalize="none"
+                autoCorrect="off"
+                spellCheck={false}
                 placeholder="https://..."
                 value={formData.jobUrl}
                 onChange={(e) =>
@@ -579,7 +641,10 @@ export default function JobApplicationCard({
 
             <div className="space-y-1.5">
               <Label htmlFor="tags" className="text-xs font-semibold">
-                Tags (comma-separated)
+                Tags (comma-separated){" "}
+                <span className="font-normal text-muted-foreground">
+                  (optional)
+                </span>
               </Label>
               <Input
                 id="tags"
@@ -594,7 +659,10 @@ export default function JobApplicationCard({
 
             <div className="space-y-1.5">
               <Label htmlFor="description" className="text-xs font-semibold">
-                Short Description
+                Short Description{" "}
+                <span className="font-normal text-muted-foreground">
+                  (optional)
+                </span>
               </Label>
               <Textarea
                 id="description"
@@ -610,7 +678,10 @@ export default function JobApplicationCard({
 
             <div className="space-y-1.5">
               <Label htmlFor="notes" className="text-xs font-semibold">
-                Interview / Preparation Notes
+                Interview / Preparation Notes{" "}
+                <span className="font-normal text-muted-foreground">
+                  (optional)
+                </span>
               </Label>
               <Textarea
                 id="notes"

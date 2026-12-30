@@ -5,23 +5,27 @@ import Link from "next/link";
 
 export default function Home() {
   return (
-    <div className="flex min-h-screen flex-col bg-white">
+    <div className="flex min-h-dvh flex-col bg-white">
       <main className="flex-1">
         {/* Hero Section */}
-        <section className="container mx-auto px-4 py-16 sm:py-24 lg:py-32">
+        <section className="container mx-auto px-4 py-14 sm:py-24 lg:py-32">
           <div className="mx-auto max-w-4xl text-center">
-            <h1 className="mb-5 text-4xl font-bold tracking-tight text-black sm:mb-6 sm:text-5xl lg:text-6xl">
+            <h1 className="mb-5 text-3xl font-bold tracking-tight text-black sm:mb-6 sm:text-5xl lg:text-6xl">
               A better way to track your job application.
             </h1>
             <p className="mb-8 text-base text-muted-foreground sm:mb-10 sm:text-xl">
               Capture, organize, and manage your job search in one place.
             </p>
             <div className="flex flex-col items-center gap-4">
-              <Link href="/sign-up" className="w-full sm:w-auto">
-                <Button size="lg" className="h-12 w-full px-8 text-base font-medium sm:w-auto sm:text-lg">
+              <Button
+                asChild
+                size="lg"
+                className="h-12 w-full px-8 text-base font-medium sm:w-auto sm:text-lg"
+              >
+                <Link href="/sign-up">
                   Start for free <ArrowRight className="ml-2 h-4 w-4" />
-                </Button>
-              </Link>
+                </Link>
+              </Button>
               <p className="text-sm text-muted-foreground">
                 Free forever. No credit card required.
               </p>

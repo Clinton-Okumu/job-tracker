@@ -24,7 +24,7 @@ export async function POST(request: Request) {
     return NextResponse.json(
       {
         error:
-          "AI assistant isn't configured yet. Add DEEPSEEK_API_KEY to your .env file and restart the server.",
+          "AI assistant isn't configured yet. Add OPENCODE_API_KEY to your .env.local file and restart the server.",
       },
       { status: 503 }
     );
@@ -40,6 +40,7 @@ export async function POST(request: Request) {
   const payload = body as {
     messages?: unknown;
     selectedJobId?: unknown;
+    sessionId?: unknown;
   };
 
   if (!Array.isArray(payload.messages)) {
@@ -81,11 +82,18 @@ export async function POST(request: Request) {
       ? payload.selectedJobId
       : undefined;
 
+  const sessionId =
+    typeof payload.sessionId === "string" &&
+    /^[a-zA-Z0-9_-]{8,64}$/.test(payload.sessionId)
+      ? payload.sessionId
+      : undefined;
+
   try {
     const result = await runAssistant({
       userId: session.user.id,
       messages,
       selectedJobId,
+      sessionId,
     });
 
     if (result.mutated) {
